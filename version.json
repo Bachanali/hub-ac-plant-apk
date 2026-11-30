@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
-  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=1.2",
-  "notes": "Fixed stuck loading and auto-login; now uses site form handler with retry"
+  "versionCode": 4,
+  "versionName": "1.3",
+  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=1.3",
+  "notes": "Auto-update test release: new version available"
 }
