@@ -1,0 +1,7 @@
+# Local secrets - never publish the dashboard address or credentials.
+secrets.properties
+version.json
+*.apk
+*.idsig
+build/
+tools/assets/

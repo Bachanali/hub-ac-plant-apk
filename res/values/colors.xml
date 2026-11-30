@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hub_navy">#0B1220</color>
+    <color name="hub_deep">#0F1726</color>
+    <color name="hub_mid">#3A2A14</color>
+    <color name="hub_orange">#D97706</color>
+    <color name="hub_amber">#F59E0B</color>
+    <color name="hub_white">#FFFFFF</color>
+    <color name="hub_muted">#A8B8CF</color>
+</resources>
