@@ -160,25 +160,42 @@ public class MainActivity extends Activity {
                 hookForm();
                 setTimeout(hookForm, 300);
 
-                // Auto sign-in: only on the login page, once per page load. We use the
-                // site's OWN login endpoint with fetch() from inside the WebView, so the
-                // session cookie is stored by the browser itself - no race, no blank form.
+                // Auto sign-in: only on the login page, once per page load. Prefer the
+                // site's OWN form handler (requestSubmit fires its submit listener, which
+                // stores the session cookie properly). Fall back to a direct fetch if the
+                // site's handler is missing. Waiting a tick avoids the half-loaded-DOM race
+                // that made the login screen flash/stick before.
                 if (location.pathname.indexOf('/login') < 0) return;
-                if (window.__hubAutoLogin) return;
-                var su = window.HubAppNative.getSavedUsername();
-                var sp = window.HubAppNative.getSavedPassword();
-                if (!su || !sp) return;
-                window.__hubAutoLogin = 1;
-                fetch(location.pathname, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  credentials: 'include',
-                  body: JSON.stringify({ username: su, password: sp })
-                }).then(function (r) { return r.json(); }).then(function (d) {
-                  try {
-                    if (d && d.ok && d.redirect) window.location = d.redirect;
-                  } catch (e) {}
-                }).catch(function (e) {});
+                function autoLogin() {
+                  if (window.__hubAutoLogin) return;
+                  var u2 = document.querySelector('input[name="username"]');
+                  var p2 = document.querySelector('input[name="password"]');
+                  if (!u2 || !p2) return false;
+                  var su = window.HubAppNative.getSavedUsername();
+                  var sp = window.HubAppNative.getSavedPassword();
+                  if (!su || !sp) return false;
+                  window.__hubAutoLogin = 1;
+                  u2.value = su;
+                  p2.value = sp;
+                  var f = u2.form || p2.form || document.querySelector('form');
+                  if (f && f.requestSubmit) {
+                    try { f.requestSubmit(); return true; } catch (e) {}
+                  }
+                  // Fallback: call the JSON endpoint directly from inside the WebView.
+                  fetch(location.pathname, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ username: su, password: sp })
+                  }).then(function (r) { return r.json(); }).then(function (d) {
+                    try { if (d && d.ok && d.redirect) window.location = d.redirect; } catch (e) {}
+                  }).catch(function (e) {});
+                  return true;
+                }
+                if (!autoLogin()) {
+                  setTimeout(autoLogin, 350);
+                  setTimeout(autoLogin, 900);
+                }
               } catch (e) {}
             })();
             """;
@@ -353,6 +370,8 @@ public class MainActivity extends Activity {
     };
 
     private final Runnable timeoutTask = () -> {
+        // Force-hide loading no matter what, so the app never sits on a spinner forever.
+        hideLoading(false);
         if (!pageLoaded && !errorShown) {
             showError(getString(R.string.error_title), getString(R.string.error_timeout_detail));
         }
@@ -708,29 +727,11 @@ public class MainActivity extends Activity {
     }
 
     private void hideLoading(boolean animated) {
+        // Always hide immediately - an animation listener racing with the next
+        // page's showLoading() could otherwise leave this overlay stuck forever.
         loadingProgress.setVisibility(View.GONE);
-        if (!animated || loadingView.getVisibility() == View.GONE) {
-            loadingView.clearAnimation();
-            loadingView.setVisibility(View.GONE);
-            return;
-        }
-        AlphaAnimation fade = new AlphaAnimation(1f, 0f);
-        fade.setDuration(260);
-        fade.setFillAfter(true);
-        fade.setAnimationListener(new Animation.AnimationListener() {
-            @Override
-            public void onAnimationStart(Animation animation) { }
-
-            @Override
-            public void onAnimationEnd(Animation animation) {
-                loadingView.clearAnimation();
-                loadingView.setVisibility(View.GONE);
-            }
-
-            @Override
-            public void onAnimationRepeat(Animation animation) { }
-        });
-        loadingView.startAnimation(fade);
+        loadingView.clearAnimation();
+        loadingView.setVisibility(View.GONE);
     }
 
     private String describeError(int code) {
