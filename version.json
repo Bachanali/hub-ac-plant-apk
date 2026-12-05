@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
-  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=1.6",
-  "notes": "Fix: sub-resource errors (favicon etc.) no longer kill the page"
+  "versionCode": 8,
+  "versionName": "1.7",
+  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=1.7",
+  "notes": "Version 1.7 release"
 }
