@@ -7,8 +7,8 @@
     <gradient
         android:type="sweep"
         android:useLevel="true"
-        android:startColor="@color/hub_amber"
-        android:centerColor="@color/hub_orange"
-        android:endColor="@color/hub_amber"
+        android:startColor="@color/hub_gold"
+        android:centerColor="@color/hub_blue"
+        android:endColor="@color/hub_gold"
         android:angle="0" />
 </shape>

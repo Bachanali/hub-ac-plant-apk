@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="hub_navy">#0B1220</color>
-    <color name="hub_deep">#0F1726</color>
-    <color name="hub_mid">#3A2A14</color>
-    <color name="hub_orange">#D97706</color>
-    <color name="hub_amber">#F59E0B</color>
+    <color name="hub_navy">#06131F</color>
+    <color name="hub_blue">#0C3040</color>
+    <color name="hub_gold">#FFD24A</color>
+    <color name="hub_gold_dark">#E0B63A</color>
+    <color name="hub_orange">#FF8A3D</color>
     <color name="hub_white">#FFFFFF</color>
-    <color name="hub_muted">#A8B8CF</color>
+    <color name="hub_muted">#A9C7D1</color>
 </resources>

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.hubacplant.app"
-    android:versionCode="5"
-    android:versionName="1.4">
+    android:versionCode="6"
+    android:versionName="1.5">
 
     <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="34" />
 
@@ -19,11 +19,11 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:theme="@style/AppTheme"
         android:hardwareAccelerated="true"
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false">
 
-        <!-- Single activity: splash lives as an in-activity overlay (no activity switch, no flicker). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -36,7 +36,6 @@
             </intent-filter>
         </activity>
 
-        <!-- Private provider used to hand the downloaded update APK to the system installer. -->
         <provider
             android:name=".UpdateFileProvider"
             android:authorities="com.hubacplant.app.fileprovider"

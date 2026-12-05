@@ -8,7 +8,7 @@
         android:id="@+id/webview"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/hub_white" />
+        android:background="@color/hub_navy" />
 
     <!-- Branded loading screen -->
     <LinearLayout
@@ -30,7 +30,7 @@
             android:layout_width="34dp"
             android:layout_height="34dp"
             android:layout_marginTop="12dp"
-            android:indeterminateTint="@color/hub_amber" />
+            android:indeterminateTint="@color/hub_gold" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -118,7 +118,7 @@
         android:layout_height="3dp"
         android:layout_gravity="top"
         android:indeterminate="true"
-        android:indeterminateTint="@color/hub_amber"
+        android:indeterminateTint="@color/hub_gold"
         android:visibility="gone" />
 
     <!-- Startup splash lives in this activity: no activity switch, no flicker -->
@@ -162,7 +162,7 @@
             android:layout_height="3dp"
             android:layout_marginTop="36dp"
             android:indeterminate="true"
-            android:indeterminateTint="@color/hub_amber" />
+            android:indeterminateTint="@color/hub_gold" />
 
         <TextView
             android:id="@+id/splash_version"
@@ -174,7 +174,7 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Export in-progress overlay: center donut + percent -->
+    <!-- Export in-progress overlay: center donut + percent, browser stays visible but blocked -->
     <FrameLayout
         android:id="@+id/export_progress_overlay"
         android:layout_width="match_parent"
