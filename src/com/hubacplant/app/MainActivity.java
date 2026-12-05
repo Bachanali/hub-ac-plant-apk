@@ -527,12 +527,9 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (errorShown || loadFailed) return;
-                // Browser ka apna error page (chrome-error://...) ya koi aur URL kabhi na dikhao.
-                if (!isTargetUrl(url)) {
-                    loadFailed = true;
-                    showError(getString(R.string.error_title), getString(R.string.error_server_detail));
-                    return;
-                }
+                // Sub-resource / non-target finishes (favicon, css, images, ...) must be ignored.
+                // Only the main frame (our dashboard URL) counts as "page loaded".
+                if (url == null || !isTargetUrl(url)) return;
                 pageLoaded = true;
                 handler.removeCallbacks(timeoutTask);
                 hideLoading(true);
@@ -546,7 +543,9 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         WebResourceError error) {
-                if (!request.isForMainFrame() && pageLoaded) return;
+                // Sub-resource errors (favicon, css, images, ...) must NOT kill the page.
+                // Chrome ignores them; we should too. Only main-frame failures are fatal.
+                if (request == null || !request.isForMainFrame()) return;
                 loadFailed = true;
                 handler.removeCallbacks(timeoutTask);
                 showError(getString(R.string.error_title), describeError(error.getErrorCode()));
@@ -555,7 +554,9 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request,
                                             WebResourceResponse response) {
-                if (!request.isForMainFrame() && pageLoaded) return;
+                // Ignore sub-resource HTTP errors (e.g. missing favicon.ico) — they must
+                // not take down the whole page. Only main-frame failures are fatal.
+                if (request == null || !request.isForMainFrame()) return;
                 int status = response.getStatusCode();
                 if (status >= 400) {
                     loadFailed = true;
@@ -566,10 +567,10 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
-                handler.cancel();
+            public void onReceivedSslError(WebView view, SslErrorHandler sslHandler, SslError error) {
+                sslHandler.cancel();
                 loadFailed = true;
-                handler.removeCallbacks(timeoutTask);
+                MainActivity.this.handler.removeCallbacks(timeoutTask);
                 showError(getString(R.string.error_title), getString(R.string.error_secure_detail));
             }
 
