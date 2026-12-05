@@ -28,10 +28,11 @@ if [ -z "$APP_URL" ] || [ -z "$UPDATE_URL" ] || [ -z "$REPO" ]; then
   exit 1
 fi
 
-# Derive host, origin and path from APP_URL.
+# Derive scheme, host (WITHOUT port - Uri.getHost() drops it), origin and path.
 APP_SCHEME=$(printf '%s' "$APP_URL" | sed -E 's#^([a-z]+)://.*#\1#')
-APP_HOST=$(printf '%s' "$APP_URL" | sed -E 's#^[a-z]+://([^/]+).*#\1#')
-APP_ORIGIN="$APP_SCHEME://$APP_HOST"
+APP_HOST_FULL=$(printf '%s' "$APP_URL" | sed -E 's#^[a-z]+://([^/]+).*#\1#')
+APP_HOST=$(printf '%s' "$APP_HOST_FULL" | sed -E 's#:[0-9]+$##')
+APP_ORIGIN="$APP_SCHEME://$APP_HOST_FULL"
 APP_PATH=$(printf '%s' "$APP_URL" | sed -E "s#^[a-z]+://[^/]+##")
 printf '%s' "$APP_PATH" | grep -q '^/' || APP_PATH="/$APP_PATH"
 
