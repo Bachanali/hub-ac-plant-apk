@@ -1,0 +1,328 @@
+{% extends "base.html" %}
+{% block title %}Reports — VFD Monitoring{% endblock %}
+{% block crumb %}Analytics / Reports{% endblock %}
+{% block heading %}Reports{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <!-- Filter bar -->
+  <div class="panel rounded-xl p-4">
+    <div class="flex flex-wrap gap-3 items-end" data-alarm-bar>
+      <div style="min-width:170px">
+        <label class="text-xs text-slate-400 block mb-1">PLANT</label>
+        <select id="fPlant" class="inp text-sm" onchange="onPlantChange()">
+          <option value="">All plants</option>
+        </select>
+      </div>
+
+      <div style="min-width:130px">
+        <label class="text-xs text-slate-400 block mb-1">REPORT FOR</label>
+        <select id="fScope" class="inp text-sm" onchange="onScopeChange()">
+          <option value="department">Department</option>
+          <option value="device">Drive</option>
+        </select>
+      </div>
+
+      <!-- Department multi-select (department scope) -->
+      <div id="deptWrap" style="min-width:200px">
+        <label class="text-xs text-slate-400 block mb-1">DEPARTMENTS (multi-select)</label>
+        <div class="relative">
+          <button type="button" onclick="toggleMenu('deptMenu')" id="deptBtn"
+                  class="inp text-sm text-left w-full" style="cursor:pointer">Select departments…</button>
+          <div id="deptMenu" class="hidden absolute z-50 mt-1 panel rounded-lg p-2 shadow-xl"
+               style="min-width:240px;max-height:280px;overflow-y:auto"></div>
+        </div>
+      </div>
+
+      <!-- Drive multi-select (department scope) -->
+      <div id="driveWrap" style="min-width:200px">
+        <label class="text-xs text-slate-400 block mb-1">DRIVES (multi-select)</label>
+        <div class="relative">
+          <button type="button" onclick="toggleMenu('driveMenu')" id="driveBtn"
+                  class="inp text-sm text-left w-full" style="cursor:pointer">Select drives…</button>
+          <div id="driveMenu" class="hidden absolute z-50 mt-1 panel rounded-lg p-2 shadow-xl"
+               style="min-width:240px;max-height:280px;overflow-y:auto"></div>
+        </div>
+      </div>
+
+      <!-- Single drive select (drive scope) -->
+      <div id="singleDriveWrap" style="min-width:200px;display:none">
+        <label class="text-xs text-slate-400 block mb-1">DRIVE</label>
+        <select id="fSingleDrive" class="inp text-sm"></select>
+      </div>
+
+      <!-- Tag multi-select (department scope) -->
+      <div id="tagWrap" style="min-width:200px">
+        <label class="text-xs text-slate-400 block mb-1">TAGS (multi-select)</label>
+        <div class="relative">
+          <button type="button" onclick="toggleMenu('tagMenu')" id="tagBtn"
+                  class="inp text-sm text-left w-full" style="cursor:pointer">Select tags…</button>
+          <div id="tagMenu" class="hidden absolute z-50 mt-1 panel rounded-lg p-2 shadow-xl"
+               style="min-width:220px;max-height:280px;overflow-y:auto"></div>
+        </div>
+      </div>
+
+      <div style="min-width:120px">
+        <label class="text-xs text-slate-400 block mb-1">PERIOD</label>
+        <select id="fPeriod" class="inp text-sm" onchange="onPeriodChange()">
+          <option value="daily">Daily (per month)</option>
+          <option value="monthly">Monthly (per year)</option>
+          <option value="yearly">Yearly</option>
+        </select>
+      </div>
+      <div id="rangeWrap" class="flex gap-2" style="min-width:300px">
+        <div style="min-width:140px">
+          <label class="text-xs text-slate-400 block mb-1">FROM</label>
+          <input type="date" id="fFrom" class="inp text-sm" style="color-scheme:light">
+        </div>
+        <div style="min-width:140px">
+          <label class="text-xs text-slate-400 block mb-1">TO</label>
+          <input type="date" id="fTo" class="inp text-sm" style="color-scheme:light">
+        </div>
+      </div>
+      <div class="flex gap-2 flex-shrink-0">
+        <button onclick="exportReport()" class="btn btn-success text-sm px-4 py-2">⬇ Export Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Instructions -->
+  <div class="panel rounded-xl p-6">
+    <div class="flex items-start gap-4">
+      <div class="text-4xl">📊</div>
+      <div>
+        <h2 class="text-white font-bold text-base mb-2">How to build a report</h2>
+        <div class="text-slate-400 text-sm space-y-1">
+          <div><strong class="text-amber-400">Department report:</strong> pick one or more <strong>Departments</strong> → choose the <strong>Drives</strong> you want from them → tick the <strong>Tags</strong> (e.g. Output Amp, Drive Temp) → <strong>Export Excel</strong>. Only the drives × tags you selected are exported.</div>
+          <div><strong class="text-amber-400">Drive report:</strong> switch "Report For" to <strong>Drive</strong>, pick a single drive — the export includes <strong>all of that drive's tags</strong>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const COLORS=['#f59e0b','#06b6d4','#10b981','#8b5cf6','#f97316','#ec4899','#84cc16','#3b82f6','#e11d48','#14b8a6','#a78bfa','#fbbf24'];
+
+let _selDepts=[];   // selected department ids
+let _selDrives=[];  // selected drive ids (department scope)
+let _selTags=[];    // selected tag names
+let _allDepts=[];   // every department the user can see (with plant_id)
+let _deptPlant={};  // department name → plant id
+
+(async()=>{
+  onPeriodChange();          // sets FROM/TO defaults for the current period
+  await loadDepts();
+  await loadSingleDrives();
+  onScopeChange();
+})();
+
+function onScopeChange(){
+  const scope=document.getElementById('fScope').value;
+  const dept = scope==='department';
+  document.getElementById('deptWrap').style.display   = dept?'block':'none';
+  document.getElementById('driveWrap').style.display  = dept?'block':'none';
+  document.getElementById('tagWrap').style.display    = dept?'block':'none';
+  document.getElementById('singleDriveWrap').style.display = dept?'none':'block';
+}
+
+function onPeriodChange(){
+  const p=document.getElementById('fPeriod').value;
+  const wrap=document.getElementById('rangeWrap');
+  const from=document.getElementById('fFrom'), to=document.getElementById('fTo');
+  if(p==='yearly'){ wrap.style.display='none'; return; }
+  wrap.style.display='flex';
+  const z=n=>String(n).padStart(2,'0'), now=new Date();
+  const want = p==='monthly' ? 'month' : 'date';
+  if(from.type!==want || !from.value){
+    from.type=want; to.type=want;
+    const y=now.getFullYear(), m=now.getMonth();
+    if(want==='month'){
+      from.value=`${y}-01`;
+      to.value=`${y}-${z(m+1)}`;
+    } else {
+      const last=new Date(y,m+1,0).getDate();
+      from.value=`${y}-${z(m+1)}-01`;
+      to.value=`${y}-${z(m+1)}-${z(last)}`;
+    }
+  }
+}
+
+/* ── Generic dropdown menu toggle ─────────────────────────────────── */
+function toggleMenu(id){ document.getElementById(id).classList.toggle('hidden'); }
+document.addEventListener('click',e=>{
+  [['deptWrap','deptMenu'],['driveWrap','driveMenu'],['tagWrap','tagMenu']].forEach(([w,m])=>{
+    const wEl=document.getElementById(w);
+    if(wEl && !wEl.contains(e.target)) document.getElementById(m)?.classList.add('hidden');
+  });
+});
+
+/* ── Departments multi-select ─────────────────────────────────────── */
+async function loadDepts(){
+  _allDepts=await fetch('/api/departments').then(r=>r.json()).catch(()=>[]);
+  _deptPlant={};
+  _allDepts.forEach(d=>{ _deptPlant[d.name]=String(d.plant_id||'0'); });
+  // Plant dropdown — narrows departments, drives and the exported report.
+  try{
+    const plants=await fetch('/api/plants').then(r=>r.json()).catch(()=>[]);
+    const ps=document.getElementById('fPlant'), cur=ps.value;
+    ps.innerHTML='<option value="">All plants</option>'+
+      (plants||[]).map(p=>`<option value="${p.id}">🏭 ${p.name}</option>`).join('');
+    ps.value=[...ps.options].some(o=>o.value===cur)?cur:'';
+  }catch(e){}
+  renderDeptMenu();
+}
+function renderDeptMenu(){
+  const plant=document.getElementById('fPlant').value;
+  const items=_allDepts.filter(x=>!plant || String(_deptPlant[x.name]||'0')===plant);
+  const menu=document.getElementById('deptMenu');
+  menu.innerHTML=items.map(x=>`
+    <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-slate-700/40 cursor-pointer text-sm text-white">
+      <input type="checkbox" value="${x.id}" onchange="onDeptToggle(this)" class="accent-amber-500">
+      <span>${x.name}</span>
+    </label>`).join('') || '<div class="text-slate-400 text-xs px-2 py-1">No departments in this plant</div>';
+}
+// Plant changed → start the cascade again from departments.
+async function onPlantChange(){
+  _selDepts=[]; _selDrives=[]; _selTags=[];
+  updateBtn('deptBtn',0,'department','Select departments…');
+  updateBtn('driveBtn',0,'drive','Select drives…');
+  updateBtn('tagBtn',0,'tag','Select tags…');
+  renderDeptMenu();
+  document.getElementById('driveMenu').innerHTML='<div class="text-slate-400 text-xs px-2 py-1">Select departments first</div>';
+  document.getElementById('tagMenu').innerHTML='<div class="text-slate-400 text-xs px-2 py-1">Select drives first</div>';
+  await loadSingleDrives();
+}
+async function onDeptToggle(cb){
+  if(cb.checked){ if(!_selDepts.includes(cb.value)) _selDepts.push(cb.value); }
+  else _selDepts=_selDepts.filter(d=>d!==cb.value);
+  updateBtn('deptBtn',_selDepts.length,'department','Select departments…',_deptNames());
+  // Reset drives + tags when departments change
+  _selDrives=[]; _selTags=[];
+  updateBtn('driveBtn',0,'drive','Select drives…');
+  updateBtn('tagBtn',0,'tag','Select tags…');
+  await loadDrivesForDepts();
+}
+function _deptNames(){
+  const labels=[...document.querySelectorAll('#deptMenu input:checked')].map(c=>c.parentElement.innerText.trim());
+  return labels;
+}
+
+/* ── Drives multi-select (union across selected departments) ──────── */
+async function loadDrivesForDepts(){
+  const menu=document.getElementById('driveMenu');
+  if(!_selDepts.length){ menu.innerHTML='<div class="text-slate-400 text-xs px-2 py-1">Select departments first</div>'; return; }
+  const p=new URLSearchParams(); _selDepts.forEach(d=>p.append('dept',d));
+  const r=await fetch('/api/report/meters_for_depts?'+p).then(r=>r.json()).catch(()=>({drives:[]}));
+  menu.innerHTML=(r.drives||[]).map(m=>`
+    <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-slate-700/40 cursor-pointer text-sm text-white">
+      <input type="checkbox" value="${m.id}" onchange="onDriveToggle(this)" class="accent-amber-500">
+      <span>${m.name}</span>
+    </label>`).join('') || '<div class="text-slate-400 text-xs px-2 py-1">No drives</div>';
+}
+async function onDriveToggle(cb){
+  if(cb.checked){ if(!_selDrives.includes(cb.value)) _selDrives.push(cb.value); }
+  else _selDrives=_selDrives.filter(m=>m!==cb.value);
+  updateBtn('driveBtn',_selDrives.length,'drive','Select drives…',_driveNames());
+  _selTags=[]; updateBtn('tagBtn',0,'tag','Select tags…');
+  await loadTagsForDrives();
+}
+function _driveNames(){
+  return [...document.querySelectorAll('#driveMenu input:checked')].map(c=>c.parentElement.innerText.trim());
+}
+
+/* ── Tags multi-select (union across selected drives) ─────────────── */
+async function loadTagsForDrives(){
+  const menu=document.getElementById('tagMenu');
+  if(!_selDrives.length){ menu.innerHTML='<div class="text-slate-400 text-xs px-2 py-1">Select drives first</div>'; return; }
+  const p=new URLSearchParams(); _selDrives.forEach(m=>p.append('id',m));
+  const r=await fetch('/api/report/tags_for_meters?'+p).then(r=>r.json()).catch(()=>({tags:[]}));
+  menu.innerHTML=(r.tags||[]).map(t=>`
+    <label class="flex items-center gap-2 px-2 py-1.5 rounded hover:bg-slate-700/40 cursor-pointer text-sm text-white">
+      <input type="checkbox" value="${t}" onchange="onTagToggle(this)" class="accent-amber-500">
+      <span>${t}</span>
+    </label>`).join('') || '<div class="text-slate-400 text-xs px-2 py-1">No tags</div>';
+}
+function onTagToggle(cb){
+  if(cb.checked){ if(!_selTags.includes(cb.value)) _selTags.push(cb.value); }
+  else _selTags=_selTags.filter(t=>t!==cb.value);
+  updateBtn('tagBtn',_selTags.length,'tag','Select tags…',_selTags);
+}
+
+/* ── Single drive (drive scope = all tags) ────────────────────────── */
+async function loadSingleDrives(){
+  const [items, depts] = await Promise.all([
+    fetch('/api/devices').then(r=>r.json()).catch(()=>[]),
+    fetch('/api/departments').then(r=>r.json()).catch(()=>[])
+  ]);
+  const sel=document.getElementById('fSingleDrive');
+  const plant=document.getElementById('fPlant').value;   // only this plant's drives
+  const deptOrder = depts.map(d=>d.name);          // canonical department order
+  const byDept={}; const unassigned=[];
+  items.forEach(x=>{
+    const dept=String(x.department||'').split(',')[0].trim();
+    if(plant && (!dept || String(_deptPlant[dept]||'0')!==plant)) return;
+    if(dept){ (byDept[dept]=byDept[dept]||[]).push(x); }
+    else    { unassigned.push(x); }
+  });
+  // include any department found on drives but missing from the ordered list
+  Object.keys(byDept).forEach(d=>{ if(!deptOrder.includes(d)) deptOrder.push(d); });
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  let html='';
+  deptOrder.forEach(d=>{
+    const list=(byDept[d]||[]).sort((a,b)=>a.name.localeCompare(b.name));
+    if(!list.length) return;
+    html+=`<optgroup label="${esc(d)}">`+
+      list.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')+`</optgroup>`;
+  });
+  if(unassigned.length){
+    html+=`<optgroup label="— Unassigned (Dashboard-only) —">`+
+      unassigned.sort((a,b)=>a.name.localeCompare(b.name))
+        .map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')+`</optgroup>`;
+  }
+  sel.innerHTML=html || '<option value="">— none —</option>';
+}
+
+function updateBtn(btnId,count,kind,placeholder,labels){
+  const btn=document.getElementById(btnId); if(!btn)return;
+  if(!count){ btn.textContent=placeholder; return; }
+  if(labels && labels.length && labels.length<=2){ btn.textContent=labels.join(', '); }
+  else { btn.textContent=`${count} ${kind}${count>1?'s':''} selected`; }
+}
+
+/* ── Export ───────────────────────────────────────────────────────── */
+/* Attach the FROM/TO range as start & end params (yearly = all years). */
+function _setRange(p, period){
+  if(period==='yearly') return;
+  const from=document.getElementById('fFrom').value, to=document.getElementById('fTo').value;
+  if(!from || !to){ return; }
+  if(period==='monthly'){ p.set('start', from+'-01'); p.set('end', to+'-01'); }
+  else { p.set('start', from); p.set('end', to); }
+}
+
+function exportReport(){
+  const scope=document.getElementById('fScope').value;
+  const period=document.getElementById('fPeriod').value;
+  let url;
+  if(scope==='department'){
+    if(!_selDrives.length){ alert('Please select at least one drive.'); return; }
+    if(!_selTags.length){ alert('Please select at least one tag.'); return; }
+    const p=new URLSearchParams({period});
+    _selDrives.forEach(m=>p.append('id',m));
+    _selTags.forEach(t=>p.append('tags',t));
+    _setRange(p, period);
+    url='/api/report/meter_tag_export?'+p;
+  } else {
+    const id=document.getElementById('fSingleDrive').value;
+    if(!id){ alert('Select a drive first.'); return; }
+    const p=new URLSearchParams({scope:'device',id,period});
+    _setRange(p, period);
+    url='/api/report/calendar/export?'+p;
+  }
+  window.location=url;
+}
+</script>
+{% endblock %}

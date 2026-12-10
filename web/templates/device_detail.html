@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}{{ device.name }} — VFD Monitoring{% endblock %}
+{% block crumb %}<a href="/" class="text-slate-400">Departments</a> / <a href="/vfd_monitor?department={{ device.department|urlencode }}" class="text-slate-400">{{ device.department }}</a> / {{ device.name }}{% endblock %}
+{% block heading %}{{ device.name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <!-- Nameplate strip: identity, connection and live status at a glance -->
+  <div class="np-strip" data-alarm-bar>
+    <a href="/vfd_monitor?department={{ device.department|urlencode }}" class="btn btn-secondary text-sm px-3 py-2">← Back to {{ device.department or "drives" }}</a>
+    <span id="onlineBadge" class="np-online">⬤ Connecting…</span>
+    <span class="np-chip" title="Department">{{ device.department or "—" }}</span>
+    {% if device.location %}<span class="np-chip" title="Location">{{ device.location }}</span>{% endif %}
+    <span class="np-updated">Updated <b id="lastTs">--:--:--</b></span>
+  </div>
+
+  <!-- Drive panel: digital operator + analog instruments -->
+  <div class="panel rounded-xl p-5">
+    <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
+      <div class="flex items-center gap-3 flex-wrap">
+        <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"
+             style="width:26px;height:26px;color:#b45309;flex:none">
+          <circle cx="24" cy="24" r="16.5" stroke="currentColor" stroke-width="3.2"/>
+          <path d="M12 25.5q1.7-5 3.4-.2t3.4 .2q2.2-7 4.4-.3t4.4 .3q2.7-8.5 5.4 0"
+                stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span class="text-white font-bold text-lg">{{ device.name }}</span>
+        <span class="np-conn-chip">{{ device.conn_type }}</span>
+        <span class="np-conn-chip mono">{{ device.host }}</span>
+        <span class="np-conn-chip">ID {{ device.slave_id }}</span>
+      </div>
+      <!-- Drive state: RUNNING / STOPPED / FAULT + direction -->
+      <div id="driveStatus" class="drive-status">
+        <span class="ds-lamp" style="background:#64748b"></span>
+        <span class="ds-state" style="color:#64748b">—</span>
+      </div>
+    </div>
+
+    <div class="drive-panel">
+      <!-- Digital operator, the way it reads on the drive itself -->
+      <div class="dop">
+        <div class="dop-top">
+          <span class="dop-lamp" id="lampRun"><i></i>RUN</span>
+          <span class="dop-title">DIGITAL OPERATOR</span>
+          <span class="dop-lamp alm" id="lampAlm"><i></i>ALM</span>
+        </div>
+        <div class="dop-lcd">
+          <div class="lcd-bar">
+            <span id="lcdClock">--:--</span>
+            <span id="lcdDir">FWD</span>
+            <span id="lcdRdy">Rdy</span>
+          </div>
+          <div class="lcd-row">
+            <span class="lr-code">U1-01</span><span class="lr-name">Freq Reference</span>
+            <span class="lr-val" id="lcdSet">0.00</span><span class="lr-u">Hz</span>
+          </div>
+          <div class="lcd-row">
+            <span class="lr-code">U1-02</span><span class="lr-name">Output Frequency</span>
+            <span class="lr-val" id="lcdFreq">0.00</span><span class="lr-u">Hz</span>
+          </div>
+          <div class="lcd-row">
+            <span class="lr-code">U1-03</span><span class="lr-name">Output Current</span>
+            <span class="lr-val" id="lcdAmp">0.00</span><span class="lr-u">A</span>
+          </div>
+          <div class="lcd-row">
+            <span class="lr-code">U1-06</span><span class="lr-name">Output Voltage</span>
+            <span class="lr-val" id="lcdVolt">0.00</span><span class="lr-u">V</span>
+          </div>
+        </div>
+        <div class="dop-plate">{{ device.name }}</div>
+        <div class="dop-status">
+          <span class="dst" id="stReady"><i></i>Ready</span>
+          <span class="dst" id="stRunning"><i></i>Running</span>
+          <span class="dst" id="stRev"><i></i>Reverse</span>
+          <span class="dst" id="stFault"><i></i>Fault</span>
+        </div>
+      </div>
+
+      <!-- Analog instruments -->
+      <div class="gauges" id="gaugeRow"></div>
+    </div>
+
+    <!-- All remaining drive parameters -->
+    <div data-skeleton="group:3" id="groupGrid" class="mt-4"></div>
+    <div id="writeMsg" class="text-xs mt-2"></div>
+  </div>
+
+  <!-- Line chart: all tags -->
+  <div class="panel rounded-lg p-4">
+    <div class="flex flex-wrap gap-2 items-center mb-4">
+      <h3 class="text-white font-semibold flex-1 panel-icon-title">
+        <span class="pit-ic"><svg viewBox="0 0 24 24" fill="none"><path d="M3 17l5-6 4 3 6-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        Tag Trend
+      </h3>
+      <input type="datetime-local" id="trendStart" class="form-input text-xs px-2 py-1" style="max-width:170px;color-scheme:light">
+      <span class="text-slate-400 text-xs">to</span>
+      <input type="datetime-local" id="trendEnd"   class="form-input text-xs px-2 py-1" style="max-width:170px;color-scheme:light">
+      <button onclick="loadTrend()" id="trendApplyBtn" class="btn-primary text-xs px-3 py-1">Apply</button>
+      <button onclick="exportTrend()" class="btn-success text-xs px-3 py-1">⬇ Export</button>
+    </div>
+    <!-- Tag toggles -->
+    <div id="tagToggles"></div>
+    <div class="relative" style="height:190px">
+      <canvas id="trendChart"></canvas>
+      <div id="trendEmpty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center"><div class="text-slate-400 text-sm">No logged data for this period</div><div class="text-slate-600 text-xs mt-1">Go to <strong class="text-amber-400">Data Logging</strong> → enable device logging → wait for data</div></div>
+    </div>
+  </div>
+
+  <!-- Bar chart: highest value each tag reached, per period -->
+  <div class="panel rounded-lg p-4">
+    <div class="flex flex-wrap gap-2 items-center mb-4">
+      <h3 class="text-white font-semibold flex-1 panel-icon-title">
+        <span class="pit-ic"><svg viewBox="0 0 24 24" fill="none"><path d="M4 20V10M11 20V4M18 20v-7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+        Peak Values
+      </h3>
+      <select id="maxPeriod" class="form-input text-xs px-2 py-1" style="max-width:110px"
+              onchange="onMaxPeriod()">
+        <option value="daily">Daily</option>
+        <option value="monthly">Monthly</option>
+        <option value="yearly">Yearly</option>
+      </select>
+      <input type="month" id="maxMonth" class="form-input text-xs px-2 py-1"
+             style="max-width:150px;color-scheme:light" onchange="loadTagMax()">
+      <select id="maxYear" class="form-input text-xs px-2 py-1"
+              style="max-width:100px;display:none" onchange="loadTagMax()"></select>
+      <button onclick="exportTagMax()" class="btn-success text-xs px-3 py-1">⬇ Export</button>
+    </div>
+    <div class="relative" style="height:260px">
+      <canvas id="maxChart"></canvas>
+      <div id="maxEmpty" class="hidden absolute inset-0 flex items-center justify-center text-slate-500 text-sm">
+        No summary data yet for this period
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script>window._canWrite = {{ 'true' if current_user.can_write else 'false' }};</script>
+<script src="/static/js/device_detail.js?v={{ asset_v('js/device_detail.js') }}"></script>
+<script>initDeviceDetail({{ device_id }});</script>{% endblock %}

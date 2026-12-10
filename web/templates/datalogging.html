@@ -1,0 +1,462 @@
+{% extends "base.html" %}
+{% block title %}Data Logging — VFD Monitoring{% endblock %}
+{% block crumb %}Configuration / Data Logging{% endblock %}
+{% block heading %}Data Logging{% endblock %}
+
+{% block content %}
+{% if current_user.role != 'Admin' %}
+<div class="panel rounded-xl mb-4" style="border-color:#334155">
+  <div class="panel-pad text-slate-400 text-sm">
+    👁 View only — this shows the logging status of your assigned drives so you know what is being recorded. Contact your administrator to change logging settings.
+  </div>
+</div>
+{% endif %}
+<div class="grid-2 gap-5">
+  <!-- Left: Global settings -->
+  <div class="panel rounded-xl">
+    <div class="panel-h" data-alarm-bar><h2>Logging Engine</h2>
+      <div class="sub">Controls how often telemetry is written to energy_log.xlsx</div></div>
+    <div class="panel-pad space-y-4">
+      <label class="fld">
+        <span>LOGGING INTERVAL</span>
+        <select id="interval" class="inp" {% if current_user.role != 'Admin' %}disabled{% endif %}>
+          <option value="300">Every 5 minutes</option>
+          <option value="600">Every 10 minutes</option>
+          <option value="900">Every 15 minutes</option>
+          <option value="1800">Every 30 minutes</option>
+          <option value="3600">Every 1 hour</option>
+          <option value="7200">Every 2 hours</option>
+        </select>
+      </label>
+      <label class="fld">
+        <span>Active logging status</span>
+        <div class="flex items-center gap-3">
+          <button id="activeBtn" {% if current_user.role == 'Admin' %}onclick="toggleActive()"{% else %}disabled{% endif %} class="btn btn-amber px-4 py-2 text-sm">
+            • Active
+          </button>
+          <span class="text-slate-400 text-xs">Polling continues either way; this gates disk writes.</span>
+        </div>
+      </label>
+      <label class="fld">
+        <span>Continuous polling</span>
+        <div class="flex items-center gap-3">
+          <button id="alwaysBtn" {% if current_user.role == 'Admin' %}onclick="toggleAlways()"{% else %}disabled{% endif %} class="btn btn-amber px-4 py-2 text-sm">
+            • On
+          </button>
+          <span class="text-slate-400 text-xs">Reads every drive all the time, so any page opens with live values already there.</span>
+        </div>
+      </label>
+      {% if current_user.role == 'Admin' %}
+      <button class="btn btn-amber w-full py-2" onclick="saveGlobal()">Save settings</button>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right: Status -->
+  <div class="panel rounded-xl">
+    <div class="panel-h"><h2>Status</h2><div class="sub">Current engine state</div></div>
+    <div class="panel-pad space-y-4">
+      <div class="panel-body rounded-lg p-4" style="background:var(--panel-2)">
+        <div class="text-slate-400 text-xs font-semibold uppercase tracking-widest mb-1">LOGGING</div>
+        <div id="statusText" class="text-2xl font-bold font-mono text-emerald-400">ACTIVE</div>
+      </div>
+      <div class="panel-body rounded-lg p-4" style="background:var(--panel-2)">
+        <div class="text-slate-400 text-xs font-semibold uppercase tracking-widest mb-1">WRITE INTERVAL</div>
+        <div id="intervalText" class="text-2xl font-bold font-mono text-white">5 <span class="text-slate-400 text-sm">min</span></div>
+      </div>
+      <div class="text-slate-400 text-xs leading-relaxed">
+        Readings are queued in memory and flushed in batches. If the Excel file is open or locked, rows are retried — nothing is dropped.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Communication Timing (Modbus master settings) — admin only -->
+{% if current_user.role == 'Admin' %}
+<div class="panel rounded-xl mt-5" id="commTimingPanel">
+  <div class="panel-h flex items-center justify-between">
+    <div>
+      <h2>⚙️ Communication Timing</h2>
+      <div class="sub">How the poller talks to the drives — tune these to match your gateways</div>
+    </div>
+    <button onclick="saveTiming()" id="saveTimingBtn" class="btn btn-amber px-4 py-2 text-sm">Save Timing</button>
+  </div>
+  <div class="panel-pad">
+    <div class="grid gap-4" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <div>
+        <label class="text-sm text-white block mb-1">Connect Timeout (s)</label>
+        <input id="tConnTO" type="number" min="0.2" max="30" step="0.1" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">How long to wait for a gateway to connect</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">Connect Attempts</label>
+        <input id="tConnTries" type="number" min="1" max="10" step="1" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">Connect tries before giving up</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">Request Timeout (ms)</label>
+        <input id="tReqTO" type="number" min="100" max="30000" step="50" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">Wait time for one drive reply</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">Request Attempts</label>
+        <input id="tReqTries" type="number" min="1" max="10" step="1" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">Read tries before it counts as a timeout</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">Inter-Request Delay (ms)</label>
+        <input id="tInterReq" type="number" min="0" max="5000" step="10" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">Pause between reads (0 = fastest)</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">Timeouts to Demote</label>
+        <input id="tDemote" type="number" min="1" max="10" step="1" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">Failed reads before a drive is marked offline</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">Demotion Period (ms)</label>
+        <input id="tDemotePeriod" type="number" min="1000" max="600000" step="1000" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">How long an offline drive is skipped before retry</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">⚡ Parallel Drives / Gateway</label>
+        <input id="tLanes" type="number" min="1" max="8" step="1" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">Read this many drives at once on each gateway (1 = one-by-one, safest). Higher = faster cycle if your gateway supports multiple connections.</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">🧩 Tags per Modbus Request</label>
+        <input id="tMaxTags" type="number" min="0" max="40" step="1" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">Split a drive's tags into chunks of this size per read (e.g. 4 = read 4 tags at a time). Smaller = more robust on weak drives. 0 = one big block.</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">🅿️ Park Offline Drive After (min)</label>
+        <input id="tParkMin" type="number" min="0" max="1440" step="1" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">A drive offline this long is treated as switched off and dropped from live polling to speed up cycles (0 = never park).</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">🔁 Re-check Parked Drive Every (min)</label>
+        <input id="tRetryMin" type="number" min="1" max="60" step="1" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">A parked drive is retried this often; if it answers it rejoins live polling.</div>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">Re-check Attempts</label>
+        <input id="tOfflineRetries" type="number" min="1" max="5" step="1" class="inp w-full">
+        <div class="text-xs text-slate-500 mt-1">Read attempts per re-check of a parked drive.</div>
+      </div>
+    </div>
+    <div id="timingMsg" class="text-sm mt-3"></div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Per-device logging table -->
+<div class="panel rounded-xl mt-5">
+  <div class="panel-h flex items-center justify-between">
+    <div>
+      <h2>Per-Device Logging</h2>
+      <div class="sub">Enable logging for each device individually. New devices start with logging OFF — enable after verifying tags.</div>
+    </div>
+    {% if current_user.role == 'Admin' %}
+    <div class="flex gap-2">
+      <button onclick="enableAll()" class="btn btn-secondary text-sm px-3 py-1.5">Enable All</button>
+      <button onclick="disableAll()" class="btn btn-danger text-sm px-3 py-1.5">Disable All</button>
+    </div>
+    {% endif %}
+  </div>
+  <!-- Plant → Department → Drive filters -->
+  <div style="padding:0 20px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <select id="fPlant" class="inp text-sm" onchange="loadDevTable()" style="width:160px">
+      <option value="">All plants</option>
+    </select>
+    <select id="fDept" class="inp text-sm" onchange="loadDevTable()" style="width:170px">
+      <option value="">All departments</option>
+    </select>
+    <select id="fDrive" class="inp text-sm" onchange="loadDevTable()" style="width:200px">
+      <option value="">All drives</option>
+    </select>
+    <input id="fSearch" class="inp text-sm" placeholder="Search drive…" oninput="loadDevTable()" style="width:180px">
+    <span id="logCount" class="text-xs text-slate-500" style="margin-left:auto"></span>
+  </div>
+  <div style="overflow-x:auto">
+    <table class="grid">
+      <thead><tr>
+        <th>Device</th><th>Plant</th><th>Department</th><th>Location</th><th>Connection</th>
+        <th style="text-align:center">Logging</th>
+        <th style="text-align:center">Tags Live</th>
+      </tr></thead>
+      <tbody id="devLogRows">
+        <tr><td colspan="7" class="empty">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let _globalActive=true, _globalInterval=60;
+// Only admins can change logging. Non-admins see a read-only view of their
+// assigned drives' logging status.
+const _logCanEdit = (typeof CURRENT_ROLE !== 'undefined' && CURRENT_ROLE === 'Admin');
+// Plant → Department → Drive filters for the per-device table.
+let _logDevs=[], _logDepts=[], _logPlants=[];
+
+(async()=>{
+  const s=await fetch('/api/settings').then(r=>r.json()).catch(()=>({logging_active:'1',log_interval_sec:'300'}));
+  _globalActive = String(s.logging_active)==='1' || s.logging_active===1 || s.logging_active===true;
+  _alwaysPoll = !(String(s.always_poll_all)==='0');   // default on
+  _paintAlways();
+  _globalInterval = parseInt(s.log_interval_sec)||300;
+  if(_globalInterval<300) _globalInterval=300;
+  document.getElementById('interval').value = String(_globalInterval);
+  // Populate communication timing inputs (admin-only panel; skip if absent)
+  if(document.getElementById('tConnTO')){
+    const _ti={tConnTO:'comm_connect_timeout_s',tConnTries:'comm_connect_attempts',
+      tReqTO:'comm_request_timeout_ms',tReqTries:'comm_request_attempts',
+      tInterReq:'comm_inter_request_ms',tDemote:'comm_timeouts_to_demote',
+      tDemotePeriod:'comm_demotion_period_ms',tLanes:'comm_gateway_lanes',tMaxTags:'comm_max_tags_per_request'};
+    for(const [el,key] of Object.entries(_ti)){
+      const inp=document.getElementById(el);
+      if(inp && s[key]!==undefined) inp.value=s[key];
+    }
+    // Offline-park values are stored in seconds; show them in minutes.
+    const pMin=document.getElementById('tParkMin');
+    if(pMin && s.comm_offline_park_s!==undefined) pMin.value=Math.round(parseInt(s.comm_offline_park_s||'600')/60);
+    const rMin=document.getElementById('tRetryMin');
+    if(rMin && s.comm_offline_retry_s!==undefined) rMin.value=Math.round(parseInt(s.comm_offline_retry_s||'120')/60);
+    const oRet=document.getElementById('tOfflineRetries');
+    if(oRet && s.comm_offline_retries!==undefined) oRet.value=s.comm_offline_retries;
+  }
+  _refreshStatus();
+  await _initLogFilters();
+  await loadDevTable();
+})();
+
+async function saveTiming(){
+  const btn=document.getElementById('saveTimingBtn'), msg=document.getElementById('timingMsg');
+  const payload={
+    comm_connect_timeout_s: document.getElementById('tConnTO').value,
+    comm_connect_attempts:  document.getElementById('tConnTries').value,
+    comm_request_timeout_ms:document.getElementById('tReqTO').value,
+    comm_request_attempts:  document.getElementById('tReqTries').value,
+    comm_inter_request_ms:  document.getElementById('tInterReq').value,
+    comm_timeouts_to_demote:document.getElementById('tDemote').value,
+    comm_demotion_period_ms:document.getElementById('tDemotePeriod').value,
+    comm_gateway_lanes:document.getElementById('tLanes').value,
+    comm_max_tags_per_request:document.getElementById('tMaxTags').value,
+    comm_offline_park_s:String((parseInt(document.getElementById('tParkMin').value)||10)*60),
+    comm_offline_retry_s:String((parseInt(document.getElementById('tRetryMin').value)||2)*60),
+    comm_offline_retries:document.getElementById('tOfflineRetries').value,
+  };
+  const orig=btn.textContent; btn.disabled=true; btn.textContent='Saving…';
+  try{
+    const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)}).then(r=>r.json());
+    if(r.ok){ msg.style.color='#10b981'; msg.textContent='✓ Timing saved and applied — no restart needed.'; }
+    else { msg.style.color='#f87171'; msg.textContent='Save failed.'; }
+  }catch(e){ msg.style.color='#f87171'; msg.textContent='Save failed: '+e.message; }
+  btn.disabled=false; btn.textContent=orig;
+  setTimeout(()=>{ msg.textContent=''; }, 4000);
+}
+
+function _fmtInterval(sec){
+  sec=parseInt(sec)||300;
+  if(sec%3600===0) return (sec/3600)+' <span class="text-slate-400 text-sm">'+(sec===3600?'hour':'hours')+'</span>';
+  return (sec/60)+' <span class="text-slate-400 text-sm">min</span>';
+}
+
+function _refreshStatus(){
+  const btn = document.getElementById('activeBtn');
+  btn.textContent = _globalActive ? '• Active' : '• Paused';
+  btn.className   = _globalActive ? 'btn btn-amber px-4 py-2 text-sm' : 'btn btn-secondary px-4 py-2 text-sm';
+  document.getElementById('statusText').textContent  = _globalActive ? 'ACTIVE' : 'PAUSED';
+  document.getElementById('statusText').className    = _globalActive ? 'text-2xl font-bold font-mono text-emerald-400' : 'text-2xl font-bold font-mono text-slate-400';
+  document.getElementById('intervalText').innerHTML  = _fmtInterval(_globalInterval);
+}
+
+let _alwaysPoll = true;
+function _paintAlways(){
+  const b=document.getElementById('alwaysBtn');
+  if(!b) return;
+  b.textContent = _alwaysPoll ? '• On' : '• Off';
+  b.className = 'btn px-4 py-2 text-sm ' + (_alwaysPoll ? 'btn-amber' : 'btn-secondary');
+}
+
+async function toggleAlways(){
+  _alwaysPoll = !_alwaysPoll;
+  _paintAlways();
+  await fetch('/api/settings',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({always_poll_all:_alwaysPoll?'1':'0'})});
+  typeof toast!=='undefined' && toast(_alwaysPoll
+    ? 'Continuous polling ON — every drive stays live'
+    : 'Continuous polling OFF — drives are read only while a page is open','success');
+}
+
+async function toggleActive(){
+  _globalActive = !_globalActive;
+  _refreshStatus();
+  // Save immediately to server — no separate Save button needed
+  await fetch('/api/settings',{method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({logging_active:_globalActive?'1':'0',log_interval_sec:String(_globalInterval)})
+  });
+  typeof toast!=='undefined'&&toast(_globalActive?'Logging ACTIVE — disk writes resumed':'Logging PAUSED — disk writes stopped','success');
+}
+
+async function saveGlobal(){
+  _globalInterval = parseInt(document.getElementById('interval').value)||300;
+  await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({logging_active:_globalActive?'1':'0',log_interval_sec:String(_globalInterval)})});
+  _refreshStatus();
+  typeof toast!=='undefined' && toast('Settings saved','success');
+}
+
+// Auto-save interval when changed
+document.getElementById('interval').addEventListener('change', async ()=>{
+  _globalInterval = parseInt(document.getElementById('interval').value)||300;
+  await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({logging_active:_globalActive?'1':'0',log_interval_sec:String(_globalInterval)})});
+  _refreshStatus();
+  typeof toast!=='undefined'&&toast('Interval saved: every '+(_globalInterval>=3600?(_globalInterval/3600+'h'):(_globalInterval/60+' min')),'success');
+});
+
+/* Per-device table */
+async function _initLogFilters(){
+  const [plants, depts] = await Promise.all([
+    fetch('/api/plants').then(r=>r.json()).catch(()=>[]),
+    fetch('/api/departments').then(r=>r.json()).catch(()=>[]),
+  ]);
+  _logPlants=plants||[]; _logDepts=depts||[];
+  const ps=document.getElementById('fPlant');
+  if(ps) ps.innerHTML='<option value="">All plants</option>'+
+    _logPlants.map(p=>`<option value="${p.id}">🏭 ${p.name}</option>`).join('');
+}
+
+const _logPlantName = id => (_logPlants.find(p=>String(p.id)===String(id))||{}).name || '';
+
+/* Rebuild a <select> only when its option set really changed. */
+function _syncLogOptions(sel, html){
+  if(!sel) return;
+  if(sel.dataset.sig===html) return;
+  const cur=sel.value;
+  sel.innerHTML=html;
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'';
+  sel.dataset.sig=html;
+}
+
+function _fillLogDepts(){
+  const plant=document.getElementById('fPlant')?.value||'';
+  const items=_logDepts.filter(d=>!plant || String(d.plant_id||'0')===plant);
+  _syncLogOptions(document.getElementById('fDept'),
+    '<option value="">All departments</option>'+
+    items.map(d=>`<option value="${d.name}">${d.name}</option>`).join(''));
+}
+
+function _fillLogDrives(devs){
+  const plantId=document.getElementById('fPlant')?.value||'';
+  const pname=_logPlantName(plantId);
+  const dept=document.getElementById('fDept')?.value||'';
+  const items=(devs||[]).filter(d=>{
+    if(plantId && String(d.plant||'')!==pname) return false;
+    if(dept && !String(d.department||'').split(',').map(s=>s.trim()).includes(dept)) return false;
+    return true;
+  }).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+  _syncLogOptions(document.getElementById('fDrive'),
+    '<option value="">All drives</option>'+
+    items.map(d=>`<option value="${d.id}">${d.name}</option>`).join(''));
+}
+
+async function loadDevTable(){
+  const [devs, snap] = await Promise.all([
+    fetch('/api/devices').then(r=>r.json()).catch(()=>[]),
+    fetch('/api/live').then(r=>r.json()).catch(()=>({devices:[]}))
+  ]);
+  const snapMap = {};
+  (snap.devices||[]).forEach(d=>{ snapMap[d.id]=d; });
+  _logDevs = devs;
+
+  // Refresh the cascading options before reading them, so a plant change can
+  // never leave a department/drive selected that belongs to another plant.
+  _fillLogDepts();
+  _fillLogDrives(devs);
+
+  const fPlant = document.getElementById('fPlant')?.value||'';
+  const fDept  = document.getElementById('fDept')?.value||'';
+  const fDrive = document.getElementById('fDrive')?.value||'';
+  const q      = (document.getElementById('fSearch')?.value||'').toLowerCase().trim();
+  const pname  = _logPlantName(fPlant);
+  const list = devs.filter(d=>{
+    if(fPlant && String(d.plant||'')!==pname) return false;
+    if(fDept && !String(d.department||'').split(',').map(s=>s.trim()).includes(fDept)) return false;
+    if(fDrive && String(d.id)!==String(fDrive)) return false;
+    if(q && !`${d.name||''} ${d.host||''}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const tb = document.getElementById('devLogRows');
+  const cnt=document.getElementById('logCount');
+  if(cnt) cnt.textContent = list.length===devs.length
+    ? `${devs.length} drive${devs.length===1?'':'s'}`
+    : `${list.length} of ${devs.length} drives`;
+  if(!devs.length){ tb.innerHTML='<tr><td colspan="7" class="empty">No devices configured.</td></tr>'; return; }
+  if(!list.length){ tb.innerHTML='<tr><td colspan="7" class="empty">No drives match the filter.</td></tr>'; return; }
+
+  tb.innerHTML = list.map(d => {
+    const enabled = String(d.log_enabled||'0') === '1';
+    const online  = snapMap[d.id]?.online;
+    const tagCnt  = Object.keys(snapMap[d.id]?.tags||{}).length;
+    const btnAttrs = _logCanEdit
+      ? `onclick="toggleDevLog(${d.id},${enabled?0:1},this)" style="cursor:pointer"`
+      : `disabled style="cursor:default;opacity:.85"`;
+    return `<tr>
+      <td class="font-semibold text-white text-sm">${d.name||''}</td>
+      <td class="text-slate-300 text-xs">${d.plant?'🏭 '+d.plant:'<span class="text-slate-600">—</span>'}</td>
+      <td class="text-slate-300 text-xs">${d.department||'—'}</td>
+      <td class="text-slate-300 text-xs">${d.location||'—'}</td>
+      <td class="text-slate-400 text-xs font-mono">${d.host||'—'}</td>
+      <td style="text-align:center">
+        <button ${btnAttrs}
+                class="text-xs px-3 py-1 rounded font-bold transition-colors ${enabled?'bg-emerald-900 text-emerald-300 border border-emerald-700':'bg-slate-700 text-slate-400 border border-slate-600'}"
+                data-dev="${d.id}" data-state="${enabled?1:0}">
+          ${enabled?'Logging ON':'Logging OFF'}
+        </button>
+      </td>
+      <td style="text-align:center">
+        <span class="text-xs ${online?'text-emerald-400':'text-slate-500'}">
+          ${online?tagCnt+' tags':'Offline'}
+        </span>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+async function toggleDevLog(devId, newState, btn){
+  await fetch('/api/device/'+devId+'/logging',{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:newState})});
+  btn.textContent = newState?'Logging ON':'Logging OFF';
+  btn.className   = `text-xs px-3 py-1 rounded font-bold transition-colors ${newState?'bg-emerald-900 text-emerald-300 border border-emerald-700':'bg-slate-700 text-slate-400 border border-slate-600'}`;
+  btn.setAttribute('onclick',`toggleDevLog(${devId},${newState?0:1},this)`);
+  typeof toast!=='undefined' && toast(newState?'Logging enabled for device':'Logging paused','success');
+}
+
+async function enableAll(){
+  const btns=[...document.querySelectorAll('[data-dev]')];
+  for(const btn of btns) {
+    const id=parseInt(btn.getAttribute('data-dev'));
+    await fetch('/api/device/'+id+'/logging',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"enabled":1}'});
+  }
+  loadDevTable();
+  typeof toast!=='undefined' && toast('All devices logging enabled','success');
+}
+async function disableAll(){
+  const btns=[...document.querySelectorAll('[data-dev]')];
+  for(const btn of btns) {
+    const id=parseInt(btn.getAttribute('data-dev'));
+    await fetch('/api/device/'+id+'/logging',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"enabled":0}'});
+  }
+  loadDevTable();
+  typeof toast!=='undefined' && toast('All devices logging paused','info');
+}
+</script>
+{% endblock %}

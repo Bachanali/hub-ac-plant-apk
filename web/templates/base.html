@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+  /* Require a fresh login after the browser is CLOSED — even when Chrome's
+     "continue where you left off" restores the session cookie. Every open tab
+     keeps a heartbeat timestamp fresh in localStorage; while ANY tab is open the
+     heartbeat stays current, so navigating and opening extra tabs never logs you
+     out (multi-tab safe). When every tab/window is closed the heartbeat stops;
+     if it's older than the threshold on the next load, the browser was closed,
+     so we force a re-login. (This runs only on authed pages — the login page
+     doesn't include it.) */
+  (function(){
+    var HB='hb_{{ app_tag }}', STALE=60000;   // >60s with no live tab = browser was closed
+    try{
+      var last=parseInt(localStorage.getItem(HB)||'0',10);
+      if(!last || (Date.now()-last)>STALE){
+        localStorage.removeItem(HB);
+        window.location.replace('/logout');   // clears the server session too
+        return;
+      }
+      var beat=function(){ try{ localStorage.setItem(HB,String(Date.now())); }catch(e){} };
+      beat();
+      setInterval(beat, 5000);
+      window.addEventListener('pageshow', beat);
+    }catch(e){ /* localStorage unavailable → leave session as-is */ }
+  })();
+  </script>
+  <title>{% block title %}VFD Monitoring{% endblock %}</title>
+  <link rel="icon" id="favicon" type="image/svg+xml" href="data:image/svg+xml,<svg%20xmlns='http%3A//www.w3.org/2000/svg'%20viewBox='0%200%2048%2048'><rect%20width='48'%20height='48'%20rx='11'%20fill='%23d97706'/><g%20fill='none'%20stroke='%23fff'%20stroke-linecap='round'%20stroke-linejoin='round'><circle%20cx='24'%20cy='24'%20r='12.5'%20stroke-width='2.8'/><path%20d='M13%2024q1.6-5%203.1-.2t3.1.2q2-7%204-.3t4%20.3q2.3-8.5%204.6%200'%20stroke-width='2.8'/></g></svg>">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}?v={{ asset_v('css/fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tailwind.css') }}?v={{ asset_v('css/tailwind.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ asset_v('css/style.css') }}">
+  <script src="{{ url_for('static', filename='js/vendor/chart.umd.js') }}?v={{ asset_v('js/vendor/chart.umd.js') }}"></script>
+  <style>
+  /* Global alarm button — every page. Floats at bottom-right; on the
+     department dashboard it moves into the plant selector bar (right end). */
+  .alarm-fab{position:fixed;bottom:18px;right:22px;z-index:9000;
+    display:inline-flex;align-items:center;gap:7px;cursor:pointer;
+    padding:7px 10px 7px 13px;border-radius:999px;
+    border:1px solid #bbe8d4;background:#ecfdf5;color:#047857;
+    font:800 .78rem/1.2 'Inter',system-ui,sans-serif;letter-spacing:.02em;
+    box-shadow:0 8px 24px rgba(15,23,42,.18);transition:.15s ease}
+  .alarm-fab:hover{transform:translateY(-1px);box-shadow:0 12px 28px rgba(15,23,42,.24)}
+  .alarm-fab .af-icon{font-size:1rem;line-height:1}
+  .alarm-fab .af-count{display:inline-grid;place-items:center;min-width:22px;height:22px;
+    padding:0 6px;border-radius:999px;background:#047857;color:#fff;
+    font-family:'JetBrains Mono',monospace;font-size:.72rem;font-weight:800;
+    font-variant-numeric:tabular-nums}
+  .alarm-fab.bad{border-color:#fecaca;background:#fef2f2;color:#b91c1c}
+  .alarm-fab.bad .af-count{background:#e02424;
+    animation:alarmFabPulse 1.4s ease-in-out infinite}
+  @keyframes alarmFabPulse{0%,100%{box-shadow:0 0 0 0 rgba(224,36,36,.42)}
+    50%{box-shadow:0 0 0 5px rgba(224,36,36,0)}}
+  .alarm-fab.in-bar{position:static;bottom:auto;right:auto;z-index:auto;
+    margin-left:auto;padding:5px 9px 5px 12px;font-size:.74rem;
+    box-shadow:0 2px 8px rgba(15,23,42,.06)}
+  .alarm-fab.in-bar:hover{box-shadow:0 5px 14px rgba(15,23,42,.12)}
+
+  /* ── Alarm popup — professional HMI dialog ──────────────────── */
+  #alarmPanel{display:none;position:fixed;inset:0;z-index:10000;
+    align-items:center;justify-content:center;padding:18px;
+    background:rgba(8,15,30,.58);backdrop-filter:blur(3px);
+    animation:apFade .18s ease-out}
+  #alarmPanel.open{display:flex}
+  @keyframes apFade{from{opacity:0}to{opacity:1}}
+  .ap-modal{width:min(620px,100%);max-height:min(82vh,720px);
+    display:flex;flex-direction:column;overflow:hidden;
+    background:var(--panel,#fff);border:1px solid var(--line,#cbd5e1);
+    border-radius:16px;box-shadow:0 28px 70px rgba(15,23,42,.32),0 2px 8px rgba(15,23,42,.12);
+    animation:apIn .22s cubic-bezier(.2,.85,.3,1)}
+  @keyframes apIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
+
+  .ap-head{display:flex;align-items:center;gap:14px;padding:18px 20px;
+    border-bottom:1px solid var(--line);background:linear-gradient(180deg,#fff,#f8fafc)}
+  .ap-head-main{display:flex;align-items:center;gap:12px;min-width:0}
+  .ap-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;
+    border-radius:11px;background:#fef2f2;border:1px solid #fecaca;font-size:1.1rem}
+  .ap-title{font-size:1rem;font-weight:800;letter-spacing:-.01em;color:var(--txt)}
+  .ap-subtitle{font-size:.66rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+    color:var(--txt-muted);margin-top:3px}
+  .ap-status{margin-left:auto;display:inline-flex;align-items:center;gap:6px;
+    padding:5px 10px;border-radius:999px;font-size:.61rem;font-weight:900;
+    letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;
+    background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+  .ap-status.bad{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+  .ap-status .ap-pip{width:7px;height:7px;border-radius:50%;background:currentColor}
+  .ap-x{width:32px;height:32px;flex:none;border:1px solid transparent;border-radius:9px;
+    background:transparent;color:var(--txt-muted);font-size:.9rem;cursor:pointer;
+    display:grid;place-items:center;transition:.15s}
+  .ap-x:hover{background:#fee2e2;border-color:#fecaca;color:#991b1b}
+
+  .ap-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+    padding:14px 20px;background:var(--panel-2,#f1f5f9);
+    border-bottom:1px solid var(--line)}
+  .ap-stat{background:#fff;border:1px solid var(--line);border-radius:10px;
+    padding:9px 12px;min-width:0}
+  .ap-stat .as-k{display:block;font-size:.55rem;font-weight:900;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--txt-muted);margin-bottom:4px}
+  .ap-stat .as-v{display:block;font-family:'JetBrains Mono',monospace;
+    font-size:1.05rem;font-weight:800;color:var(--txt);font-variant-numeric:tabular-nums;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ap-stat.alert .as-v{color:var(--red,#dc2626)}
+
+  .ap-list{overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px;
+    background:#fff;min-height:120px}
+  .ap-row{display:flex;gap:12px;align-items:flex-start;padding:12px 13px;
+    border:1px solid #fecaca;border-left:4px solid var(--red,#dc2626);border-radius:10px;
+    background:linear-gradient(180deg,#fff,#fffafa);cursor:pointer;
+    transition:box-shadow .15s ease,transform .15s ease,background .15s ease}
+  .ap-row:hover{background:#fff5f5;box-shadow:var(--shadow-sm);transform:translateX(2px)}
+  .ap-row .ap-i{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;
+    background:#fee2e2;color:#b91c1c;font-size:.85rem}
+  .ap-row .ap-main{min-width:0;flex:1}
+  .ap-row .ap-t{display:block;font-size:.83rem;font-weight:800;color:var(--txt);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ap-row .ap-s{display:block;font-size:.68rem;color:var(--txt-muted);font-weight:650;
+    margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ap-row .ap-tag{display:inline-block;margin-top:6px;padding:2px 7px;border-radius:6px;
+    background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;
+    font-size:.58rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
+  .ap-row .ap-d{flex:none;text-align:right}
+  .ap-row .ap-time{display:block;font-family:'JetBrains Mono',monospace;font-size:.7rem;
+    font-weight:800;color:#b91c1c;white-space:nowrap}
+  .ap-row .ap-go{display:block;font-size:.6rem;font-weight:800;color:var(--txt-muted);
+    margin-top:4px;letter-spacing:.04em}
+  .ap-empty{padding:40px 20px;text-align:center;color:var(--txt-muted)}
+  .ap-empty .ap-ok{display:grid;place-items:center;width:54px;height:54px;margin:0 auto 12px;
+    border-radius:50%;background:#ecfdf5;border:1px solid #a7f3d0;font-size:1.5rem}
+  .ap-empty b{display:block;font-size:.9rem;color:var(--txt);margin-bottom:4px}
+  .ap-empty span{font-size:.75rem}
+
+  .ap-foot{display:flex;align-items:center;gap:10px;padding:13px 20px;
+    border-top:1px solid var(--line);background:var(--panel-2,#f1f5f9)}
+  .ap-updated{display:inline-flex;align-items:center;gap:7px;
+    font-size:.65rem;font-weight:700;color:var(--txt-muted)}
+  .ap-actions{margin-left:auto;display:flex;align-items:center;gap:8px}
+  .ap-foot .btn{text-decoration:none;display:inline-flex;align-items:center;
+    justify-content:center;border-radius:8px;line-height:1}
+  @media (max-width:620px){
+    .ap-summary{grid-template-columns:1fr 1fr}
+    .ap-stat:last-child{grid-column:1/-1}
+    .ap-head{padding:14px}
+    .ap-foot{padding:11px 14px}
+  }
+  @media (max-width:900px){.alarm-fab{bottom:12px;right:12px}}
+  @media (prefers-reduced-motion: reduce){
+    .alarm-fab,.alarm-fab .af-count,#alarmPanel,.ap-modal{animation:none!important;transition:none!important}
+  }
+  </style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- Arrow shown when the sidebar is hidden; click to slide it open -->
+  <button class="side-arrow" id="sidebarArrow" title="Show menu" aria-label="Show menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+  </button>
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <aside class="sidebar hidden" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark" id="sbLogo"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><circle cx="24" cy="24" r="16.5" stroke="currentColor" stroke-width="3.2"/><path d="M12 25.5q1.7-5 3.4-.2t3.4 .2q2.2-7 4.4-.3t4.4 .3q2.7-8.5 5.4 0" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M36.5 11.5a17 17 0 0 1 3.6 6.6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M41.6 14.2l-1.3 4.4-4.3-1.6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="brand-name label-text"><span id="sbName">VFD Monitoring</span><small id="sbSub">Online Drive Monitoring</small></div>
+    </div>
+
+    <div class="side-page label-text">
+      <div class="crumb">{% block crumb %}Energy Monitoring{% endblock %}</div>
+      <h1>{% block heading %}Dashboard{% endblock %}</h1>
+    </div>
+
+    <div class="side-status">
+      <span class="pill"><span class="dot live"></span> <span class="label-text">Live</span></span>
+      <span class="pill mono clock label-text" id="clock">--:--:--</span>
+    </div>
+
+    <nav class="nav">
+      {% set links = [
+        ('dept_overview','Departments','M3 21h18 M5 21V7l8-4v18 M19 21V11l-6-4 M9 9h0 M9 12h0 M9 15h0', ['Admin','Viewer']),
+        ('vfd_monitor','All Drives','M12 2v4 M12 18v4 M4.93 4.93l2.83 2.83 M16.24 16.24l2.83 2.83 M2 12h4 M18 12h4 M4.93 19.07l2.83-2.83 M16.24 7.76l2.83-2.83 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z', ['Admin','Viewer']),
+        ('alarms','Alarms / Errors','M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z M12 9v4 M12 17h0', ['Admin','Viewer']),
+        ('devices','Drives','M4 4h16v12H4z M2 20h20 M9 16v4 M15 16v4 M8 8h8 M8 11h5', ['Admin','Viewer']),
+        ('tag_mapping','Tag Mapping','M20.6 13.4 13 21a2 2 0 0 1-2.8 0L3 13.8V4h9.8l7.8 7.6a2 2 0 0 1 0 1.8Z M7.5 7.5h0', ['Admin']),
+        ('datalogging','Data Logging','M3 3v18h18 M7 14l3-3 3 3 4-5 M7 9h0', ['Admin','Viewer']),
+        ('reports','Reports','M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6 M8 13h8 M8 17h8', ['Admin','Viewer']),
+        ('email_reports','Email Reports','M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M22 6l-10 7L2 6', ['Admin']),
+        ('plants','Plants','M3 21h18 M5 21V10l5-3v14 M14 21V6l5 3v12 M8 13h0 M17 11h0', ['Admin']),
+        ('usermanagement','User Management','M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M22 21v-2a4 4 0 0 0-3-3.9', ['Admin'])
+      ] %}
+      {% for slug,label,path,roles in links %}
+      {% if current_user.role in roles %}
+      <a href="{{ url_for('home') if slug=='dept_overview' else (url_for('dashboard') if slug=='dashboard' else url_for('page_'+slug)) }}"
+         class="{{ 'active' if page==slug }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-linecap="round" stroke-linejoin="round"
+             style="width:16px;height:16px;flex-shrink:0">
+          {% for d in path.split(' M') %}<path d="{{ ('M' if not loop.first else '') + d }}"/>{% endfor %}
+        </svg>
+        <span class="label-text">{{ label }}</span>
+      </a>
+      {% endif %}
+      {% endfor %}
+    </nav>
+
+    <div class="side-foot">
+      <div class="side-user">
+        <span class="pill badge-role">{{ user.role }}</span>
+        <span class="muted text-sm label-text side-user-name">{{ user.username }}</span>
+        <a href="{{ url_for('logout') }}" class="btn btn-sm btn-ghost" title="Sign out">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+        </a>
+      </div>
+      <button class="toggle-btn" id="sidebarToggle" title="Hide menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        <span class="label-text">Hide</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ===================== MAIN ===================== -->
+  <div class="main">
+    <main class="content">{% block content %}{% endblock %}</main>
+  </div>
+</div>
+
+<!-- Global alarm button + popup (shown on every page) -->
+<button id="globalAlarmBtn" class="alarm-fab" type="button"
+        onclick="toggleAlarmPanel(event)" title="No active alarms">
+  <span class="af-icon">🔔</span><span class="af-text">Alarms</span>
+  <span class="af-count" id="globalAlarmCount">0</span>
+</button>
+<div id="alarmPanel" onclick="if(event.target===this) closeAlarmPanel()">
+  <div class="ap-modal" role="dialog" aria-modal="true" aria-label="Active alarms">
+    <div class="ap-head">
+      <div class="ap-head-main">
+        <span class="ap-icon">🔔</span>
+        <div>
+          <div class="ap-title">Active alarms</div>
+          <div class="ap-subtitle" id="apScope">All plants</div>
+        </div>
+      </div>
+      <span class="ap-status" id="apStatus"><span class="ap-pip"></span><span id="apStatusTxt">All clear</span></span>
+      <button class="ap-x" onclick="closeAlarmPanel()" title="Close">✕</button>
+    </div>
+    <div class="ap-summary" id="apSummary"></div>
+    <div class="ap-list" id="apList"></div>
+    <div class="ap-foot">
+      <span class="ap-updated"><span class="dot live"></span> Live · refreshes every 3s</span>
+      <span class="ap-actions">
+        <button type="button" class="btn btn-secondary text-xs px-3 py-1.5" onclick="refreshAlarmBar()">Refresh</button>
+        <a href="/alarms" class="btn btn-amber text-xs px-3 py-1.5">Open alarm log →</a>
+      </span>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script>window.CURRENT_ROLE = "{{ user.role }}";</script>
+<script>
+// Light theme only
+document.documentElement.setAttribute('data-theme', 'light');
+// Load company branding into the sidebar
+(async()=>{
+  try{
+    const b=await fetch('/api/branding').then(r=>r.json());
+    if(b.name){ const e=document.getElementById('sbName'); if(e) e.textContent=b.name; document.title=b.name; }
+    if(b.subtitle!==undefined){ const e=document.getElementById('sbSub'); if(e) e.textContent=b.subtitle; }
+    if(b.logo){ const e=document.getElementById('sbLogo'); if(e) e.innerHTML='<img src="'+b.logo+'" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">';
+      const f=document.getElementById('favicon'); if(f) f.setAttribute('href', b.logo); }
+  }catch(e){}
+})();
+</script>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/alarm-bar.js') }}?v={{ asset_v('js/alarm-bar.js') }}"></script>
+{% block scripts %}{% endblock %}
+<script>
+// Right-click menu is disabled across the app.
+document.addEventListener('contextmenu', e => e.preventDefault());
+</script>
+</body>
+</html>

@@ -25,18 +25,21 @@ echo "Version: $VERSION_NAME ($VERSION_CODE)"
 rm -rf build
 mkdir -p build/classes build/gen build/staging build/signed
 
-echo "[1/6] Generating icons from the project favicon..."
+echo "[1/7] Generating icons from the project favicon..."
 python3 tools/make_icons.py
 
-echo "[2/6] Compiling resources..."
+echo "[2/7] Rendering offline pages from the bundled web project..."
+python3 tools/build_pages.py
+
+echo "[3/7] Compiling resources..."
 aapt2 compile --dir res -o build/res.zip
 
-echo "[3/6] Linking manifest and resources..."
+echo "[4/7] Linking manifest, resources and offline page assets..."
 aapt2 link -o build/base.apk -I "$JAR" \
   --manifest AndroidManifest.xml \
   --java build/gen \
   --min-sdk-version 23 --target-sdk-version 34 \
-  --auto-add-overlay build/res.zip
+  --auto-add-overlay -A assets build/res.zip
 
 mkdir -p "build/gen/$PKG_DIR"
 cat > "build/gen/$PKG_DIR/Version.java" <<EOF
@@ -60,14 +63,14 @@ cat > version.json <<EOF
 EOF
 echo "Wrote version.json for the in-app update check."
 
-echo "[4/6] Compiling Java..."
+echo "[5/7] Compiling Java..."
 javac -source 17 -target 17 -encoding UTF-8 \
   -nowarn \
   -cp "$JAR" \
   -d build/classes \
   build/gen/$PKG_DIR/*.java src/$PKG_DIR/*.java
 
-echo "[5/6] Converting to DEX and assembling..."
+echo "[6/7] Converting to DEX and assembling..."
 java -cp "$BASE/tools/r8.jar" com.android.tools.r8.D8 \
   --min-api 23 --lib "$JAR" --output build/staging \
   build/classes/$PKG_DIR/*.class
@@ -76,7 +79,7 @@ cp build/base.apk build/unsigned.apk
 (cd build/staging && zip -q -r -X ../unsigned.apk classes.dex)
 cp build/unsigned.apk build/aligned.apk
 
-echo "[6/6] Signing..."
+echo "[7/7] Signing..."
 java -jar "$BASE/tools/uber-apk-signer.jar" \
   -a build/aligned.apk --out build/signed --skipZipAlign 2>&1 | tail -8
 

@@ -6,6 +6,7 @@ compiled into the app in encoded form and is deliberately not documented here.
 ## What it does
 
 - Full-screen immersive shell — no address bar or browser chrome. Navigation is locked to the configured host.
+- Every dashboard page is bundled in the APK (rendered from `https://github.com/Bachanali/vfd-scada-monitor`, vendored in `web/`). Pages, CSS, JS and fonts render locally; only data/actions go to the server. If the server is down the whole UI still opens — it just has no live data.
 - Branded splash, loading, native error and update screens.
 - Native error screens for network loss, DNS/server failure, timeout, SSL and HTTP errors; automatic retry on recovery.
 - Mobile view with pinch zoom.
@@ -23,6 +24,8 @@ compiled into the app in encoded form and is deliberately not documented here.
 | `AndroidManifest.xml` | Manifest (minSdk 23, targetSdk 34) |
 | `src/com/hubacplant/app/` | Kiosk WebView, native bridge, encrypted storage, export, self-update |
 | `res/` | Layouts, colours, strings, launcher/adaptive icons |
+| `web/` | Vendored vfd-scada-monitor templates + static files (offline UI source) |
+| `tools/build_pages.py` | Renders `web/templates` into `assets/pages` (build-time) |
 | `tools/make_icons.py` | Regenerates launcher, adaptive and splash artwork |
 | `tools/{r8.jar,uber-apk-signer.jar}` | DEX conversion and APK signing |
 | `sdk/android-34/android.jar` | Android compile classpath |

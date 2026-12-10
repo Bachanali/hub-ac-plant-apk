@@ -1,0 +1,373 @@
+{% extends "base.html" %}
+{% block title %}User Management · VFD Monitoring{% endblock %}
+{% block crumb %}Administration{% endblock %}
+{% block heading %}User Management{% endblock %}
+
+{% block content %}
+{% if user.role != 'Admin' %}
+<div class="panel panel-pad empty">
+  <p>Access restricted. Only <span class="badge badge-role">Admin</span> users can manage accounts.</p>
+</div>
+{% else %}
+<div class="panel" style="margin-bottom:20px">
+  <div class="panel-h" data-alarm-bar><div><h2>🏢 Company Branding</h2><div class="sub">Name, subtitle &amp; logo shown on login and sidebar (for everyone)</div></div></div>
+  <div class="panel-pad">
+    <div class="grid gap-4" style="grid-template-columns:auto 1fr;align-items:start">
+      <div style="text-align:center">
+        <div id="brandPreview" style="width:90px;height:90px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:2.2rem;overflow:hidden;background:linear-gradient(135deg,#f59e0b,#b45309);box-shadow:0 8px 20px rgba(245,158,11,.3)"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true" style="width:58%;height:58%;color:#fff"><circle cx="24" cy="24" r="16.5" stroke="currentColor" stroke-width="3.2"/><path d="M12 25.5q1.7-5 3.4-.2t3.4 .2q2.2-7 4.4-.3t4.4 .3q2.7-8.5 5.4 0" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M36.5 11.5a17 17 0 0 1 3.6 6.6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M41.6 14.2l-1.3 4.4-4.3-1.6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <button onclick="document.getElementById('logoFile').click()" class="btn btn-secondary text-xs mt-2 px-3 py-1.5">Choose Logo…</button>
+        <input type="file" id="logoFile" accept="image/*" style="display:none" onchange="onLogoPick(this)">
+        <button onclick="clearLogo()" class="btn btn-ghost text-xs mt-1 px-2 py-1" style="color:#be123c;display:block;width:100%">Remove</button>
+      </div>
+      <div>
+        <label class="text-sm text-white block mb-1">Company Name</label>
+        <input id="brandName" class="inp w-full mb-3" placeholder="e.g. Feroze 1888 Mills" maxlength="60">
+        <label class="text-sm text-white block mb-1">Subtitle</label>
+        <input id="brandSubtitle" class="inp w-full mb-3" placeholder="e.g. Energy Monitoring System" maxlength="80">
+        <div class="flex gap-2">
+          <button onclick="saveBranding()" class="btn btn-amber px-4 py-2 text-sm">Save Branding</button>
+          <span id="brandMsg" class="text-sm" style="align-self:center;color:#047857"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="panel" style="margin-bottom:20px">
+  <div class="panel-h"><div><h2>🗄️ Historical Database</h2><div class="sub">All readings are stored here — charts and reports read from it</div></div></div>
+  <div class="panel-pad">
+    <div class="flex gap-4 flex-wrap items-center mb-2">
+      <div><span id="dbRows" style="font-size:1.4rem;font-weight:800;color:#b45309">—</span>
+        <span class="text-xs text-slate-500">readings</span></div>
+      <div class="text-slate-600">·</div>
+      <div><span id="dbSpan" style="font-size:.9rem;font-weight:600;color:#047857">—</span></div>
+      <button onclick="dbRefreshStats()" class="btn btn-secondary px-3 py-1.5 text-xs">↻ Refresh</button>
+    </div>
+    <div class="text-sm text-slate-400" style="line-height:1.5">
+      Live readings are saved straight to the database as they are logged — charts and reports read
+      from it, so they stay fast for any date range. Export any chart or the Reports page to get an
+      Excel/CSV copy when you need one.
+    </div>
+    <div id="dbDiag"></div>
+  </div>
+</div>
+<div class="grid-2">
+  <div class="panel">
+    <div class="panel-h">
+      <div><h2>Accounts</h2><div class="sub">Role-based access control</div></div>
+      <button class="btn btn-amber" id="addBtn">+ Add user</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="grid">
+        <thead><tr><th>ID</th><th>Username</th><th>Role</th><th>Access (Plant / Dept / Drive)</th><th style="text-align:right">Actions</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-h"><div><h2>Roles</h2><div class="sub">What each role can do</div></div></div>
+    <div class="panel-pad">
+      <div class="mb-3"><span class="badge badge-role">Admin</span>
+        <p class="muted text-sm mt-1">Full control: configuration, logging, reports, user management, and dashboard writes.</p></div>
+      <div><span class="badge badge-role">Viewer</span>
+        <p class="muted text-sm mt-1">Read-only access to assigned dashboards, devices, and reports. Can operate only the dashboard controls assigned to them.</p></div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if user.role == 'Admin' %}
+<script>
+const ROLES = ['Admin', 'Viewer'];
+
+// ── Branding ────────────────────────────────────────────────────────
+let _logoData=null;
+(async()=>{
+  try{
+    const b=await fetch('/api/branding').then(r=>r.json());
+    document.getElementById('brandName').value=b.name||'';
+    document.getElementById('brandSubtitle').value=b.subtitle||'';
+    if(b.logo){ _logoData=b.logo; document.getElementById('brandPreview').innerHTML='<img src="'+b.logo+'" style="width:100%;height:100%;object-fit:cover">'; }
+  }catch(e){}
+})();
+function onLogoPick(inp){
+  const f=inp.files[0]; if(!f)return;
+  if(f.size>800000){ alert('Logo too large (max ~800KB). Use a smaller image.'); return; }
+  const r=new FileReader();
+  r.onload=e=>{ _logoData=e.target.result;
+    document.getElementById('brandPreview').innerHTML='<img src="'+_logoData+'" style="width:100%;height:100%;object-fit:cover">'; };
+  r.readAsDataURL(f);
+}
+const DEFAULT_MARK = '<svg viewBox="0 0 48 48" fill="none" aria-hidden="true" style="width:58%;height:58%;color:#fff"><circle cx="24" cy="24" r="16.5" stroke="currentColor" stroke-width="3.2"/><path d="M12 25.5q1.7-5 3.4-.2t3.4 .2q2.2-7 4.4-.3t4.4 .3q2.7-8.5 5.4 0" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M36.5 11.5a17 17 0 0 1 3.6 6.6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M41.6 14.2l-1.3 4.4-4.3-1.6" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function clearLogo(){ _logoData=''; document.getElementById('brandPreview').innerHTML=DEFAULT_MARK; }
+async function saveBranding(){
+  const body={
+    name:document.getElementById('brandName').value,
+    subtitle:document.getElementById('brandSubtitle').value
+  };
+  if(_logoData!==null) body.logo=_logoData;
+  const msg=document.getElementById('brandMsg');
+  try{
+    const r=await fetch('/api/branding',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.ok){ msg.textContent='✓ Saved — refresh to see everywhere'; setTimeout(()=>msg.textContent='',3000); }
+    else { const e=await r.json().catch(()=>({})); msg.style.color='#f87171'; msg.textContent=e.error||'Save failed'; }
+  }catch(e){ msg.style.color='#f87171'; msg.textContent='Save failed'; }
+}
+</script>
+<script>
+async function render() {
+  const [users, depts, plants] = await Promise.all([
+    api.get('/api/users'),
+    api.get('/api/departments').catch(()=>[]),
+    api.get('/api/plants').catch(()=>[])
+  ]);
+  window._allDepts = depts || [];
+  window._allPlants = plants || [];
+  document.getElementById('rows').innerHTML = users.map(u => {
+    const isAdmin = u.role === 'Admin';
+    const aPlants = String(u.assigned_plants||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const assigned = String(u.assigned_depts||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const aDevs = String(u.assigned_devices||'').split(',').map(s=>s.trim()).filter(Boolean);
+    const deptLabel = isAdmin ? '<span class="muted text-sm">All plants &amp; departments</span>'
+      : [aPlants.length ? '🏭 '+aPlants.length+' plant'+(aPlants.length>1?'s':'') : '',
+         assigned.length ? '🏢 '+assigned.length+' dept'+(assigned.length>1?'s':'') : '',
+         aDevs.length ? '🔌 '+aDevs.length+' drive'+(aDevs.length>1?'s':'') : ''
+        ].filter(Boolean).join(' · ')
+          || '<span style="color:#be123c" class="text-sm">None — no access</span>';
+    return `
+    <tr>
+      <td class="mono muted">#${u.id}</td>
+      <td class="font-semibold">${u.username}</td>
+      <td><span class="badge badge-role">${u.role}</span></td>
+      <td class="text-sm">${deptLabel}</td>
+      <td style="text-align:right">
+        ${isAdmin ? '' : `<button class="btn btn-sm btn-secondary mr-1" onclick="assignDepts(${u.id}, '${u.username}')">🔐 Access</button>`}
+        <button class="btn btn-sm btn-ghost mr-1" onclick="edit(${u.id}, '${u.username}', '${u.role}')">Edit</button>
+        ${u.username === '{{ user.username }}'
+          ? `<span class="muted text-sm">current user</span>`
+          : `<button class="btn btn-sm btn-danger" onclick="del(${u.id}, '${u.username}')">${ICON.trash}</button>`}
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// Per-user access modal: assign whole PLANTS, whole departments AND/OR
+// individual drives. Server-side the three scopes are unioned, so whatever is
+// ticked here is exactly what that account can see and report on.
+async function assignDepts(id, username){
+  let depts=[], devs=[], plants=[], usr={};
+  try{
+    [depts, devs, plants, usr] = await Promise.all([
+      api.get('/api/departments'),
+      api.get('/api/devices'),
+      api.get('/api/plants').catch(()=>[]),
+      api.get('/api/users').then(us=>us.find(x=>String(x.id)===String(id))||{})
+    ]);
+  }catch(e){ alert('Could not load data: '+e.message); return; }
+  const aPlants = new Set(String(usr.assigned_plants||'').split(',').map(s=>s.trim()).filter(Boolean));
+  const aDepts = new Set(String(usr.assigned_depts||'').split(',').map(s=>s.trim()).filter(Boolean));
+  const aDevs  = new Set(String(usr.assigned_devices||'').split(',').map(s=>s.trim()).filter(Boolean));
+  plants.forEach(p=>{ plantName[String(p.id)] = p.name; });
+  // Group devices by department (a device may list several, comma-separated).
+  const byDept={};
+  devs.forEach(d=>{
+    String(d.department||'').split(',').map(s=>s.trim()).filter(Boolean).forEach(dn=>{
+      (byDept[dn]=byDept[dn]||[]).push(d);
+    });
+  });
+  const sfxOf = dn => dn.replace(/[^a-zA-Z0-9]/g,'_');
+
+  // One department row (label + its drives) — used inside a plant block and
+  // standalone for departments that don't belong to a plant yet.
+  const deptBlock = dp => {
+    const dn = dp.name, sfx = sfxOf(dn);
+    const pid = String(dp.plant_id||'0');
+    const inCheckedPlant = pid !== '0' && aPlants.has(String(plantName[pid]||''));
+    const wholeChecked = inCheckedPlant || aDepts.has(dn);
+    const list = (byDept[dn]||[]);
+    return `
+      <div style="border-bottom:1px dashed #e2e8f0;padding:6px 0">
+        <label style="display:flex;align-items:center;gap:8px;cursor:pointer;color:#0f172a;font-weight:600;font-size:.86rem">
+          <input type="checkbox" class="da_chk" data-pid="${pid}" data-sfx="${sfx}" value="${dn}"
+                 ${wholeChecked?'checked':''} ${inCheckedPlant?'disabled':''}
+                 onchange="_toggleDeptDevs(this,'${sfx}')">
+          🏢 ${dn} <span style="color:#64748b;font-weight:400;font-size:.74rem">(whole department)</span>
+        </label>
+        <div style="padding:4px 0 4px 26px">
+          ${list.length? list.map(d=>`
+            <label style="display:flex;align-items:center;gap:8px;color:#334155;font-size:.8rem;padding:2px 0">
+              <input type="checkbox" class="dev_chk dev_${sfx}" value="${d.id}" ${(aDevs.has(String(d.id))?'checked':'')+(wholeChecked?' disabled':'')}>
+              ${d.name}
+            </label>`).join('') : '<div style="color:#94a3b8;font-size:.76rem">No drives</div>'}
+        </div>
+      </div>`;
+  };
+
+  // ── Plants (top level) ──
+  const plantBlocks = plants.length ? plants.map(p=>{
+    const pDepts = depts.filter(dp => String(dp.plant_id||'0') === String(p.id));
+    const on = aPlants.has(String(p.name));
+    return `
+      <div style="border:1px solid #1c1c22;border-radius:10px;margin-bottom:10px;overflow:hidden;background:#0b1220">
+        <label style="display:flex;align-items:center;gap:8px;background:#fef3c7;padding:9px 12px;color:#92400e;font-weight:700;font-size:.9rem;cursor:pointer">
+          <input type="checkbox" class="pl_chk" value="${p.name}" data-pid="${p.id}" ${on?'checked':''}
+                 onchange="_togglePlantDepts(this)">
+          🏭 ${p.name} <span style="color:#b45309;font-weight:400;font-size:.74rem">(whole plant — every department &amp; drive in it)</span>
+        </label>
+        <div style="padding:8px 12px 10px">
+          ${pDepts.length ? pDepts.map(deptBlock).join('')
+                          : '<div style="color:#94a3b8;font-size:.78rem">No departments in this plant yet — set them on the <a href="/plants" style="color:#f59e0b">Plants</a> page.</div>'}
+        </div>
+      </div>`;
+  }).join('') : '<div style="color:#64748b;font-size:.8rem;margin-bottom:8px">No plants defined yet — departments can be assigned directly below.</div>';
+
+  // ── Departments with no plant ──
+  const looseDepts = depts.filter(dp => !String(dp.plant_id||'0').trim() || String(dp.plant_id||'0')==='0');
+  const deptBlocks = looseDepts.length ? `
+      <div style="border:1px solid #1c1c22;border-radius:10px;margin-bottom:10px;overflow:hidden">
+        <div style="background:#f1f5f9;padding:8px 12px;color:#0f172a;font-weight:600;font-size:.88rem">
+          🏢 Departments without a plant <span style="color:#64748b;font-weight:400;font-size:.75rem">(assign individually)</span>
+        </div>
+        <div style="padding:8px 12px 10px">${looseDepts.map(deptBlock).join('')}</div>
+      </div>` : '';
+  // Devices with no department → assignable individually for dashboard-only access.
+  const noDept = devs.filter(d=>!String(d.department||'').trim());
+  const noDeptBlock = noDept.length ? `
+      <div style="border:1px solid #2a2417;border-radius:10px;margin-bottom:10px;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;background:#fef3c7;padding:8px 12px;color:#b45309;font-weight:600;font-size:.88rem">
+          📊 Dashboard-only drives <span style="color:#64748b;font-weight:400;font-size:.75rem">(no department — assign individually)</span>
+        </div>
+        <div style="padding:6px 12px 8px 28px">
+          ${noDept.map(d=>`
+            <label style="display:flex;align-items:center;gap:8px;color:#334155;font-size:.82rem;padding:3px 0">
+              <input type="checkbox" class="dev_chk" value="${d.id}" ${aDevs.has(String(d.id))?'checked':''}>
+              ${d.name}
+            </label>`).join('')}
+        </div>
+      </div>` : '';
+  let modal=document.getElementById('deptAssignModal');
+  if(!modal){ modal=document.createElement('div'); modal.id='deptAssignModal'; document.body.appendChild(modal); }
+  modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:60;display:flex;align-items:center;justify-content:center';
+  modal.innerHTML=`
+    <div style="background:#ffffff;border:1px solid #222;border-radius:14px;width:100%;max-width:560px;max-height:88vh;overflow:hidden;display:flex;flex-direction:column;margin:16px">
+      <div style="padding:16px 20px;border-bottom:1px solid #1c1c22">
+        <div style="color:#fff;font-weight:700">Assign Access — ${username}</div>
+        <div style="color:#64748b;font-size:.78rem">Tick a <b>plant</b> for everything in it, a <b>department</b> for its drives, or only specific <b>drives</b>. Everything ticked is added together — and nothing else is visible to this user.</div>
+      </div>
+      <div style="padding:14px 20px;overflow-y:auto;flex:1">
+        ${plantBlocks}${deptBlocks}${noDeptBlock}</div>
+      <div style="padding:14px 20px;border-top:1px solid #1c1c22;display:flex;justify-content:flex-end;gap:10px">
+        <button onclick="document.getElementById('deptAssignModal').remove()" class="btn btn-ghost px-4 py-2 text-sm">Cancel</button>
+        <button onclick="saveDeptAssign(${id})" class="btn btn-amber px-4 py-2 text-sm">Save Access</button>
+      </div>
+    </div>`;
+}
+// Plant names by id — filled in when the access modal opens.
+const plantName = {};
+// Checking a plant checks (and locks) every department inside it.
+function _togglePlantDepts(cb){
+  const pid = cb.dataset.pid;
+  document.querySelectorAll('.da_chk[data-pid="'+pid+'"]').forEach(d=>{
+    d.checked = cb.checked;
+    d.disabled = cb.checked;
+    _toggleDeptDevs(d, d.dataset.sfx);
+  });
+  if(!cb.checked){
+    // Re-enable the drives those departments own so they can be picked again.
+    document.querySelectorAll('.dev_chk').forEach(x=>{ if(x.disabled && x.closest('[data-pid="'+pid+'"]')) x.disabled=false; });
+  }
+}
+// When a whole department is checked, check (and disable) its device boxes.
+function _toggleDeptDevs(cb, dn){
+  const cls='dev_'+String(dn).replace(/[^a-zA-Z0-9]/g,'_');
+  document.querySelectorAll('.'+cls).forEach(d=>{ d.checked=cb.checked; d.disabled=cb.checked; });
+}
+async function saveDeptAssign(id){
+  const plants=[...document.querySelectorAll('.pl_chk:checked')].map(c=>c.value);
+  const depts=[...document.querySelectorAll('.da_chk:checked')].map(c=>c.value);
+  // Only count individually-checked devices that are NOT covered by a whole dept.
+  const devs=[...document.querySelectorAll('.dev_chk:checked')].filter(c=>!c.disabled).map(c=>c.value);
+  const btn=event&&event.target?event.target:null;
+  if(btn){ btn.textContent='Saving…'; btn.disabled=true; }
+  try{
+    await api.put('/api/users/'+id, {
+      assigned_plants: plants.join(','),
+      assigned_depts: depts.join(','),
+      assigned_devices: devs.join(',')
+    });
+    const m=document.getElementById('deptAssignModal'); if(m) m.remove();
+    toast('Access updated — '+plants.length+' plant(s), '+depts.length+' department(s), '+devs.length+' drive(s)');
+    render();
+  }catch(e){
+    alert('Could not save: '+e.message);
+    if(btn){ btn.textContent='Save Access'; btn.disabled=false; }
+  }
+}
+
+document.getElementById('addBtn').onclick = () => {
+  openModal({
+    title: 'Add user',
+    fields: [
+      { name: 'username', label: 'Username', required: true },
+      { name: 'password', label: 'Password', type: 'password', required: true },
+      { name: 'role', label: 'Role', type: 'select', options: ROLES },
+      { name: 'can_write', label: 'Write access (set frequency / values)', type: 'select', options: ['No','Yes'] },
+    ],
+    submitText: 'Create user',
+    onSubmit: async v => { v.can_write = (v.can_write==='Yes')?'1':'0'; await api.post('/api/users', v); toast('User created'); render(); },
+  });
+};
+async function del(id, name) {
+  if (!await confirmDelete(name)) return;
+  await api.del('/api/users/' + id); toast('User removed'); render();
+}
+function edit(id, username, role) {
+  api.get('/api/users').then(us=>{
+   const _u = us.find(x=>String(x.id)===String(id))||{};
+   const _cw = String(_u.can_write||'')==='1' ? 'Yes':'No';
+   openModal({
+    title: 'Edit user — ' + username,
+    fields: [
+      { name: 'username', label: 'Username', required: true, value: username },
+      { name: 'password', label: 'New Password (leave blank to keep)', type: 'password' },
+      { name: 'role', label: 'Role', type: 'select', options: ROLES, value: role },
+      { name: 'can_write', label: 'Write access (set frequency / values)', type: 'select', options: ['No','Yes'], value: _cw },
+    ],
+    submitText: 'Save changes',
+    onSubmit: async v => {
+      const payload = { username: v.username, role: v.role, can_write: (v.can_write==='Yes')?'1':'0' };
+      if (v.password) payload.password = v.password;
+      await api.put('/api/users/' + id, payload);
+      toast('User updated'); render();
+    },
+   });
+  });
+}
+render();
+
+/* ── Historical Database status + file import ── */
+async function dbRefreshStats(){
+  try{
+    const s = await api.get('/api/db/status');
+    document.getElementById('dbRows').textContent = (s.rows||0).toLocaleString();
+    document.getElementById('dbSpan').textContent =
+      (s.first && s.last) ? (s.first.slice(0,10)+' → '+s.last.slice(0,10)) : 'No data yet';
+    const diag=document.getElementById('dbDiag');
+    if(diag){
+      const tags=(s.sample_tags||[]).slice(0,25).join(', ');
+      const devs=(s.sample_device_ids||[]).join(', ');
+      diag.innerHTML = (s.rows>0)
+        ? `<div class="text-xs text-slate-500 mt-2">DB tags: <span class="text-slate-400">${tags||'(none)'}</span></div>
+           <div class="text-xs text-slate-500">DB device IDs: <span class="text-slate-400">${devs||'(none)'}</span></div>`
+        : '';
+    }
+  }catch(e){}
+}
+function _dbFilePicked(){}
+async function dbImportFile(){}
+dbRefreshStats();
+</script>
+{% endif %}
+{% endblock %}

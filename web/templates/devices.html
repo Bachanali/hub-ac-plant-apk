@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Drives — VFD Monitoring{% endblock %}
+{% block crumb %}Configuration / Devices{% endblock %}
+{% block heading %}Devices{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <!-- Info banner -->
+  <div class="rounded-lg px-4 py-3 text-sm" style="background:#eff6ff;border:1px solid #bfdbfe">
+    <div class="flex items-center gap-2 text-amber-400 font-semibold mb-1">⚙ Device Connection Manager</div>
+    <div class="text-slate-300 text-xs leading-relaxed">
+      Add and configure your VFD drives here (Modbus TCP/RTU), then apply a
+      <strong class="text-amber-400">VFD Template</strong> to auto-map its parameters.
+      Live status for every drive is on the <strong class="text-white">VFD Monitoring</strong> page.
+    </div>
+  </div>
+
+  <!-- Action bar -->
+  {% if current_user.role == 'Admin' %}
+  <div class="flex justify-end gap-2" data-alarm-bar>
+    <button onclick="openAddDevice()" class="btn btn-amber text-sm px-4 py-2">+ Add Device</button>
+  </div>
+  {% else %}
+  <div class="text-slate-500 text-xs px-1" data-alarm-bar>View only — these are the drives assigned to you. Contact your administrator to make changes.</div>
+  {% endif %}
+
+  <!-- Device config table -->
+  <div class="panel rounded-xl">
+    <div class="panel-h flex-wrap gap-3" style="padding:16px 20px;display:flex;align-items:center">
+      <div style="min-width:200px">
+        <h2 class="text-white font-bold" style="font-size:16px">Configured Devices</h2>
+        <div class="sub" style="font-size:12px;color:#64748b">All configured drives</div>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center" style="margin-left:auto">
+        <input id="fSearch" type="text" placeholder="Search name / host…" oninput="loadTable()"
+               class="inp text-sm" style="width:200px">
+        <select id="fPlant" class="inp text-sm" onchange="loadTable()" style="width:150px">
+          <option value="">All plants</option>
+        </select>
+        <select id="fDept" class="inp text-sm" onchange="loadTable()" style="width:160px">
+          <option value="">All departments</option>
+        </select>
+        <select id="fDrive" class="inp text-sm" onchange="loadTable()" style="width:190px">
+          <option value="">All drives</option>
+        </select>
+        <select id="fStatus" class="inp text-sm" onchange="loadTable()" style="width:120px">
+          <option value="">All status</option>
+          <option value="online">Online</option>
+          <option value="offline">Offline</option>
+        </select>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="grid">
+        <thead><tr>
+          <th>Name</th><th>Plant</th><th>Department</th><th>Type</th><th>Host / IP</th>
+          <th>Slave ID</th><th style="text-align:center">Status</th>
+          <th style="text-align:center">Tags</th>
+          {% if current_user.role in ['Admin'] %}<th style="text-align:right">Actions</th>{% endif %}
+        </tr></thead>
+        <tbody id="deviceTbody">
+          <tr><td colspan="9" class="empty">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div id="devModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-5 w-full max-w-lg mx-4 max-h-screen overflow-y-auto">
+    <h3 class="text-white font-bold text-lg mb-4" id="devModalTitle">Add Device</h3>
+    <div class="space-y-3">
+      <div><label class="text-sm text-white">Name *</label>
+        <input id="dName" class="inp w-full mt-1" placeholder="e.g. Main-Incomer-1"></div>
+      <div><label class="text-sm text-white">Department(s) <span class="text-slate-500 text-xs">— select one or more, or leave empty for a diagram-only drive</span></label>
+        <div id="dDeptBox" class="inp w-full mt-1 max-h-32 overflow-y-auto" style="padding:6px"></div>
+        <div class="flex gap-2 mt-1">
+          <input id="dNewDept" class="inp flex-1" placeholder="New department name" onkeydown="if(event.key==='Enter'){event.preventDefault();addDeptInline();}">
+          <button type="button" onclick="addDeptInline()" class="btn btn-secondary text-sm px-3">+ Add</button>
+        </div></div>
+      <div><label class="text-sm text-white">Connection Type</label>
+        <select id="dConn" class="inp w-full mt-1">
+          <option>Modbus TCP</option><option>Modbus RTU</option><option>Modbus TCP over RTU</option>
+        </select></div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-sm text-white">Host / IP:port or COM</label>
+          <input id="dHost" class="inp w-full mt-1" placeholder="192.168.1.10:502"></div>
+        <div><label class="text-sm text-white">Slave ID</label>
+          <input id="dSlave" class="inp w-full mt-1" placeholder="1"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3 mt-3">
+        <div><label class="text-sm text-white">Baud Rate (RTU only)</label>
+          <input id="dBaud" class="inp w-full mt-1" placeholder="9600"></div>
+        <div><label class="text-sm text-white">Enabled</label>
+          <select id="dEnabled" class="inp w-full mt-1">
+            <option value="1">Yes</option><option value="0">No</option>
+          </select></div>
+      </div>
+      <div class="border-t border-slate-700 pt-3">
+        <label class="text-sm text-white">⚡ VFD Template
+          <span class="text-slate-500 font-normal text-xs">(auto-creates all register mappings)</span></label>
+        <select id="dTemplate" class="inp w-full mt-1"></select>
+      </div>
+    </div>
+    <div class="flex justify-end gap-3 mt-4">
+      <button onclick="closeDevModal()" class="btn btn-ghost px-4 py-2 text-sm">Cancel</button>
+      <button onclick="saveDevice()" class="btn btn-amber px-4 py-2 text-sm">Save</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>const _canEdit={{ 'true' if current_user.role == 'Admin' else 'false' }};</script>
+<script src="/static/js/devices_config.js?v={{ asset_v('js/devices_config.js') }}"></script>
+<script>
+initDevicesConfig();
+
+</script>
+{% endblock %}

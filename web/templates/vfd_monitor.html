@@ -1,0 +1,324 @@
+{% extends "base.html" %}
+{% block title %}VFD Monitoring{% endblock %}
+{% block crumb %}Online Drive Monitoring{% endblock %}
+{% block heading %}VFD Monitoring{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <!-- Summary KPIs -->
+  <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="vfdKpis">
+    <button class="kpi-tile" data-st="" onclick="pickState('')">
+      <span class="kt-l">Total Drives</span>
+      <span class="kt-v" id="kpiTotal">0</span>
+    </button>
+    <button class="kpi-tile k-run" data-st="run" onclick="pickState('run')">
+      <span class="kt-l">Running</span>
+      <span class="kt-v" id="kpiRun">0</span>
+    </button>
+    <button class="kpi-tile k-stop" data-st="stop" onclick="pickState('stop')">
+      <span class="kt-l">Stopped</span>
+      <span class="kt-v" id="kpiStop">0</span>
+    </button>
+    <button class="kpi-tile k-fault" data-st="fault" onclick="pickState('fault')">
+      <span class="kt-l">Faulted</span>
+      <span class="kt-v" id="kpiFault">0</span>
+    </button>
+    <button class="kpi-tile k-off" data-st="offline" onclick="pickState('offline')">
+      <span class="kt-l">Offline</span>
+      <span class="kt-v" id="kpiOffline">0</span>
+    </button>
+  </div>
+
+  <!-- Filters -->
+  <div class="panel rounded-lg p-2 flex flex-wrap gap-2 items-center" data-alarm-bar>
+    <a href="/" class="btn btn-secondary text-xs px-3 py-1.5">← Departments</a>
+    <input id="vfdSearch" class="inp text-sm px-3 py-1.5" style="max-width:220px"
+           placeholder="Search drive / department…" oninput="onSearch()">
+    <select id="vfdPlant" class="inp text-sm px-3 py-1.5" style="max-width:200px"
+            onchange="onPlantPick()" title="Show drives of one plant only">
+      <option value="">All plants</option>
+    </select>
+    <select id="vfdDept" class="inp text-sm px-3 py-1.5" style="max-width:220px" onchange="onSearch()">
+      <option value="">All departments</option>
+    </select>
+    <div class="flex gap-1" id="vfdStateFilter">
+      <button data-st="" class="btn btn-secondary text-xs px-3 py-1.5 vfd-fbtn active">All</button>
+      <button data-st="run" class="btn btn-secondary text-xs px-3 py-1.5 vfd-fbtn">Running</button>
+      <button data-st="fault" class="btn btn-secondary text-xs px-3 py-1.5 vfd-fbtn">Faulted</button>
+      <button data-st="stop" class="btn btn-secondary text-xs px-3 py-1.5 vfd-fbtn">Stopped</button>
+      <button data-st="offline" class="btn btn-secondary text-xs px-3 py-1.5 vfd-fbtn">Offline</button>
+    </div>
+    <span class="ml-auto flex items-center gap-2">
+      <button id="vfdCustomBtn" class="btn btn-secondary text-xs px-3 py-1.5 hidden"
+              onclick="toggleCustom()">🎨 Customise Cards</button>
+      <span class="text-xs text-slate-500 flex items-center gap-1">
+        <span class="dot live"></span> Live · updates every 1s
+      </span>
+    </span>
+  </div>
+
+  <!-- Card customisation (Admin only) -->
+  <div id="customPanel" class="panel rounded-lg p-4 hidden">
+    <div class="flex items-center gap-2 mb-3 flex-wrap">
+      <span class="text-amber-400">🎨</span>
+      <span class="font-bold" style="color:var(--txt)">Card Appearance</span>
+      <span class="text-xs text-slate-500">— colours apply to every drive card, for all users</span>
+      <div class="ml-auto flex gap-2">
+        <label class="flex items-center gap-1.5 text-xs cursor-pointer"
+               style="color:var(--txt-dim)" title="Drag cards to change their order">
+          <input type="checkbox" id="arrangeMode" class="accent-amber-500" onchange="setArrange(this.checked)">
+          Arrange order (drag cards)
+        </label>
+        <button onclick="resetStyle()" class="btn btn-secondary text-xs px-3 py-1.5">Reset</button>
+        <button onclick="saveStyle()" class="btn btn-amber text-xs px-4 py-1.5">Save</button>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 flex-wrap mb-3 pb-3" style="border-bottom:1px solid var(--line)">
+      <label class="text-xs font-semibold" style="color:var(--txt-dim)">Dial shows</label>
+      <select id="gaugePick" class="inp text-sm px-2 py-1.5" style="max-width:230px"
+              onchange="onGaugeChange(this.value)"></select>
+      <span class="text-xs text-slate-500">— the reading every card's drive sweeps against</span>
+    </div>
+    <div id="colorGrid" class="grid gap-3"
+         style="grid-template-columns:repeat(auto-fit,minmax(165px,1fr))"></div>
+    <div id="styleMsg" class="text-xs mt-2"></div>
+  </div>
+
+  <!-- Drives grid -->
+  <div id="vfdGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3" style="grid-auto-rows:1fr"></div>
+
+  <!-- Empty state -->
+  <div id="vfdEmpty" class="panel rounded-xl p-10 text-center" style="display:none">
+    <div class="text-5xl mb-3">🔌</div>
+    <div class="text-white text-lg font-semibold mb-1">No VFDs configured yet</div>
+    <div class="text-slate-400 text-sm max-w-xl mx-auto">
+      Add a drive under <b>Devices</b> (Modbus TCP/RTU with its IP &amp; slave ID),
+      then open <b>Tag Mapping</b> → <b>Apply Template</b> and pick a
+      <b>VFD template</b> (Generic / Delta / ABB / Schneider / Danfoss).
+      The drive will then appear here with live status.
+    </div>
+  </div>
+</div>
+
+<style>
+  /* ── KPI tiles double as state filters ─────────────────────── */
+  .kpi-tile{
+    display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+    background:#fff;border:1px solid var(--line);border-left:4px solid #cbd5e1;
+    border-radius:12px;padding:12px 16px;cursor:pointer;text-align:left;
+    box-shadow:0 1px 2px rgba(15,23,42,.05);
+    transition:box-shadow .18s ease, transform .18s ease, border-color .18s ease;
+  }
+  .kpi-tile:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.10)}
+  .kpi-tile.active{box-shadow:0 0 0 2px var(--amber) inset, 0 8px 20px rgba(15,23,42,.10)}
+  .kpi-tile .kt-l{font-size:.68rem;color:var(--txt-muted);font-weight:600}
+  .kpi-tile .kt-v{font-family:'JetBrains Mono',monospace;font-weight:800;
+    font-size:1.75rem;line-height:1.1;color:var(--txt);font-variant-numeric:tabular-nums}
+  .kpi-tile.k-run  {border-left-color:#0e9f6e}  .kpi-tile.k-run .kt-v{color:#0e9f6e}
+  .kpi-tile.k-fault{border-left-color:#e02424}  .kpi-tile.k-fault .kt-v{color:#e02424}
+  .kpi-tile.k-stop {border-left-color:#94a3b8}
+  .kpi-tile.k-off  {border-left-color:#cbd5e1}  .kpi-tile.k-off .kt-v{color:#8b95a7}
+
+  /* The selected state filter must be unmistakable — it beats the generic
+     button colours, and each state keeps its own signal colour. */
+  .vfd-fbtn{position:relative}
+  .vfd-fbtn.active{
+    background:linear-gradient(180deg,#334155,#1e293b) !important;
+    border-color:#0f172a !important;color:#fff !important;font-weight:800 !important;
+    box-shadow:0 0 0 3px rgba(15,23,42,.16), 0 3px 8px rgba(15,23,42,.28) !important;
+    transform:translateY(-1px);
+  }
+  .vfd-fbtn.active::after{
+    content:'';position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);
+    width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;
+    border-top:5px solid #1e293b;
+  }
+  .vfd-fbtn[data-st="run"].active{
+    background:linear-gradient(180deg,#10b981,#047857) !important;border-color:#065f46 !important;
+    box-shadow:0 0 0 3px rgba(4,120,87,.20), 0 3px 8px rgba(4,120,87,.32) !important}
+  .vfd-fbtn[data-st="run"].active::after{border-top-color:#047857}
+  .vfd-fbtn[data-st="fault"].active{
+    background:linear-gradient(180deg,#f43f5e,#be123c) !important;border-color:#9f1239 !important;
+    box-shadow:0 0 0 3px rgba(190,18,60,.20), 0 3px 8px rgba(190,18,60,.32) !important}
+  .vfd-fbtn[data-st="fault"].active::after{border-top-color:#be123c}
+  .vfd-fbtn[data-st="stop"].active{
+    background:linear-gradient(180deg,#94a3b8,#64748b) !important;border-color:#475569 !important;
+    box-shadow:0 0 0 3px rgba(71,85,105,.18), 0 3px 8px rgba(71,85,105,.28) !important}
+  .vfd-fbtn[data-st="stop"].active::after{border-top-color:#64748b}
+  .vfd-fbtn[data-st="offline"].active{
+    background:linear-gradient(180deg,#78829a,#4b5563) !important;border-color:#374151 !important;
+    box-shadow:0 0 0 3px rgba(75,85,99,.18), 0 3px 8px rgba(75,85,99,.28) !important}
+  .vfd-fbtn[data-st="offline"].active::after{border-top-color:#4b5563}
+
+  /* ── Drive card: a small instrument panel ──────────────────── */
+  .vfd-card{
+    position:relative;overflow:hidden;
+    display:flex;flex-direction:column;height:100%;
+    background:var(--c-bg,#fff);
+    border:1px solid var(--c-border,var(--line));
+    border-radius:16px;padding:0;cursor:pointer;
+    box-shadow:0 1px 2px rgba(15,23,42,.05), 0 10px 26px rgba(15,23,42,.07);
+    transition:box-shadow .2s cubic-bezier(.4,0,.2,1),
+               transform .2s cubic-bezier(.4,0,.2,1),
+               border-color .2s ease;
+  }
+  .vfd-card:hover{
+    transform:translateY(-3px);
+    box-shadow:0 18px 38px rgba(15,23,42,.16);
+    border-color:#c3cedd;
+  }
+  .vfd-card:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  /* status rail down the left edge — reads like a panel indicator strip */
+  .vfd-card::before{
+    content:'';position:absolute;top:0;bottom:0;left:0;width:4px;
+    background:var(--st-accent,#94a3b8);
+  }
+  .vfd-card.st-run     { --st-accent:var(--c-run,#0e9f6e);   --st-soft:#ecfdf5 }
+  .vfd-card.st-fault   { --st-accent:var(--c-fault,#e02424); --st-soft:#fef2f2 }
+  .vfd-card.st-stop    { --st-accent:var(--c-stop,#94a3b8);  --st-soft:#f8fafc }
+  .vfd-card.st-offline { --st-accent:#cbd5e1;                --st-soft:#f8fafc }
+  .vfd-card.st-offline .vc-head,
+  .vfd-card.st-offline .vc-primary{opacity:.55}
+  /* A faulted drive must be unmistakable in a grid of 30 cards — a soft red
+     halo around the whole card, pulsing gently, echoes the plant-wide alert. */
+  .vfd-card.st-fault{
+    border-color:#fca5a5;
+    animation:vfdFaultGlow 1.8s ease-in-out infinite;
+  }
+  @keyframes vfdFaultGlow{
+    0%,100%{box-shadow:0 1px 2px rgba(15,23,42,.06)}
+    50%{box-shadow:0 0 0 3px rgba(224,36,36,.16), 0 10px 22px rgba(224,36,36,.16)}
+  }
+  .vfd-card.st-fault:hover{animation-play-state:paused}
+
+  .vc-head{flex:none;display:flex;align-items:flex-start;gap:10px;padding:13px 15px 0 18px}
+  .vc-name{font-weight:800;font-size:.86rem;color:var(--c-text,var(--txt));letter-spacing:-.015em}
+  .vc-dept-pill{
+    display:inline-block;margin-top:5px;font-size:.6rem;font-weight:700;
+    letter-spacing:.03em;
+    color:var(--c-label,#475569);background:var(--c-metricbg,#f1f5f9);
+    border:1px solid var(--c-border,var(--line));border-radius:999px;
+    padding:1px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .vc-headright{margin-left:auto;text-align:right;flex:none}
+  .vc-dir{display:block;font-size:.58rem;color:var(--c-label,#94a3b8);
+          margin-top:4px;font-weight:600;letter-spacing:.05em}
+
+  .vc-chip{
+    display:inline-flex;align-items:center;gap:5px;
+    padding:3px 9px;border-radius:999px;
+    background:var(--st-soft);
+    border:1px solid color-mix(in srgb,var(--st-accent) 34%,transparent);
+    font-size:.6rem;font-weight:800;letter-spacing:.08em;color:var(--st-accent);
+  }
+  .vc-chip .si{width:10px;height:10px;flex:none;color:var(--st-accent)}
+  .vfd-lamp{width:7px;height:7px;border-radius:50%;display:inline-block;
+            background:var(--st-accent)}
+  .lamp-run  {animation:vfdpulse 2s ease-in-out infinite}
+  .lamp-fault{animation:vfdpulse .7s ease-in-out infinite}
+  @keyframes vfdpulse{0%,100%{opacity:1}50%{opacity:.28}}
+
+  .vc-alarm{
+    flex:none;margin:9px 15px 0 18px;padding:5px 9px;border-radius:8px;
+    background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;
+    font-size:.68rem;font-weight:700;display:flex;align-items:center;gap:6px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+
+  /* ── The signature: dial + readout side by side ─────────────── */
+  .vc-primary{flex:1 1 auto;display:flex;align-items:center;gap:14px;padding:12px 15px 13px 18px}
+
+  .vc-dial{position:relative;width:82px;height:82px;flex:none}
+  .vc-gauge{width:82px;height:82px;display:block}
+  .vc-gauge .g-face{fill:#fbfcfe;stroke:#e3e9f1;stroke-width:1}
+  .vc-gauge .g-track{stroke:#e8edf4}
+  .vc-gauge .g-val{transition:stroke-dashoffset .5s cubic-bezier(.34,1.2,.64,1)}
+  .vc-gauge .g-set{stroke:#0f172a;stroke-width:1.6;opacity:.45}
+  .vc-gauge .g-needle{stroke:#dc2626;stroke-width:1.9;stroke-linecap:round;
+    transition:x2 .5s cubic-bezier(.34,1.2,.64,1), y2 .5s cubic-bezier(.34,1.2,.64,1)}
+  .vc-gauge .g-hubring{stroke-width:1}
+  .vc-gauge .g-needle{filter:drop-shadow(0 1px 1px rgba(0,0,0,.16))}
+  .vc-dial-txt{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;pointer-events:none}
+  /* The reading sits inside a small dial, so it shrinks as digits grow —
+     otherwise long values (1121 RPM, 562 V) ran over the scale. */
+  .vc-hz{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.35rem;
+    line-height:1;color:var(--c-value,var(--txt));letter-spacing:-.04em;
+    font-variant-numeric:tabular-nums;max-width:58px;text-align:center}
+  .vc-hz.d4{font-size:1.08rem}
+  .vc-hz.d5{font-size:.92rem}
+  .vc-hz.d6{font-size:.78rem}
+  .vc-hzu{font-size:.55rem;color:var(--c-label,#94a3b8);font-weight:700;
+    letter-spacing:.14em;margin-top:3px}
+
+  .vc-readout{flex:1 1 auto;min-width:0}
+  /* small LCD plate — the drive's own display, on the card */
+  .vc-lcd{position:relative;background:#141c25;border:1px solid #0a0f14;border-radius:7px;
+    padding:6px 9px;font-family:'JetBrains Mono',monospace;
+    box-shadow:inset 0 1px 6px rgba(0,0,0,.45)}
+  .vc-live-dot{position:absolute;top:6px;right:7px;width:5px;height:5px;border-radius:50%;
+    background:#334155}
+  .vc-live-dot.on{background:#34d399;box-shadow:0 0 5px #34d399;
+    animation:vcLiveBlink 1.6s ease-in-out infinite}
+  @keyframes vcLiveBlink{0%,100%{opacity:1}50%{opacity:.3}}
+  .vc-lcd-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:.72rem;font-weight:800;letter-spacing:.24em;color:#3a4a56;
+    background:rgba(20,28,37,.55);border-radius:6px;pointer-events:none}
+  .lcd-line{display:flex;align-items:baseline;gap:5px;color:#6ff0d8}
+  .lcd-line.small{margin-top:2px}
+  .lcd-line .ll-n{font-size:.55rem;letter-spacing:.14em;color:#a8c4c8;
+    font-weight:800;width:46px;flex:none}
+  .lcd-line .ll-v{font-size:1.05rem;font-weight:800;margin-left:auto;
+    font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .lcd-line.small .ll-v{font-size:.84rem;color:#b8f0e8}
+  .lcd-line .ll-u{font-size:.6rem;color:#a8c4c8;font-weight:800;width:26px;text-align:right}
+  .vc-load{height:4px;border-radius:99px;background:#e8edf4;margin:8px 0 4px;overflow:hidden}
+  .vc-load span{display:block;height:100%;border-radius:99px;
+    transition:width .55s cubic-bezier(.4,0,.2,1)}
+  .vc-sub{display:flex;gap:10px;font-size:.63rem;color:var(--c-label,#64748b);
+    font-family:'JetBrains Mono',monospace;font-weight:600}
+  .vc-sub i{font-style:normal;opacity:.65;font-size:.56rem}
+  .vc-spark{width:100%;height:22px;margin-top:5px;display:block}
+
+  /* ── Metric foot ───────────────────────────────────────────── */
+  .vc-metrics{
+    flex:none;display:grid;grid-template-columns:repeat(4,1fr);
+    border-top:1px solid var(--c-border,var(--line));
+    background:var(--c-metricbg,#f8fafc);
+  }
+  .vfd-metric{padding:8px 4px;text-align:center;border-left:1px solid var(--c-border,var(--line))}
+  .vfd-metric:first-child{border-left:0}
+  .vfd-metric .l{display:block;color:var(--c-label,#8b95a7);font-size:.55rem;
+    text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px;font-weight:700}
+  .vfd-metric .v{font-family:'JetBrains Mono',monospace;font-weight:800;
+    font-size:.9rem;color:var(--c-value,#1e293b);font-variant-numeric:tabular-nums}
+  .vfd-metric .u{color:var(--c-label,#94a3b8);font-size:.6rem;font-weight:600}
+
+  /* Arrange mode */
+  #vfdGrid.arranging .vfd-card{cursor:grab;outline:2px dashed var(--amber);outline-offset:2px}
+  #vfdGrid.arranging .vfd-card:hover{transform:none}
+  #vfdGrid.arranging .vfd-card.dragging{opacity:.4}
+
+  /* Card entrance — a short stagger so a big wall of drives resolves calmly */
+  .vfd-card{animation:cardIn .32s cubic-bezier(.4,0,.2,1) both}
+  @keyframes cardIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+
+  .swatch{display:flex;align-items:center;gap:8px;background:#f8fafc;
+          border:1px solid var(--line);border-radius:9px;padding:7px 9px}
+  .swatch input[type=color]{width:30px;height:26px;border:none;background:none;
+          padding:0;cursor:pointer;border-radius:5px}
+  .swatch .sw-l{font-size:.7rem;color:var(--txt-dim);font-weight:600}
+
+  @media (prefers-reduced-motion: reduce){
+    .vfd-card,.vc-gauge .g-val,.vc-load span{animation:none!important;transition:none!important}
+    .lamp-run,.lamp-fault{animation:none!important}
+  }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/vfd_monitor.js?v={{ asset_v('js/vfd_monitor.js') }}"></script>
+<script>vfdInit();</script>
+{% endblock %}

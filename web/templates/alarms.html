@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}Alarms / Errors — VFD Monitoring{% endblock %}
+{% block crumb %}Target-based fault log{% endblock %}
+{% block heading %}Alarms / Errors{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <!-- Summary -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+    <div class="kpi rounded-xl p-3" style="border-color:#fda4af">
+      <div class="text-xs text-slate-400">Active Faults</div>
+      <div class="text-2xl font-bold mono" style="color:var(--red)" id="kActive">0</div>
+    </div>
+    <div class="kpi rounded-xl p-3">
+      <div class="text-xs text-slate-400">Occurrences (shown)</div>
+      <div class="text-2xl font-bold mono text-white" id="kCount">0</div>
+    </div>
+    <div class="kpi rounded-xl p-3">
+      <div class="text-xs text-slate-400">Total Fault Time</div>
+      <div class="text-2xl font-bold mono text-amber-300" id="kTotal">—</div>
+    </div>
+    <div class="kpi rounded-xl p-3">
+      <div class="text-xs text-slate-400">Longest Fault</div>
+      <div class="text-2xl font-bold mono text-slate-300" id="kLongest">—</div>
+    </div>
+  </div>
+
+  <!-- Filters -->
+  <div class="panel rounded-lg p-3">
+    <div class="flex flex-wrap gap-2 items-end" data-alarm-bar>
+      <div>
+        <label class="text-[10px] text-slate-500 uppercase tracking-wide block mb-1">View</label>
+        <select id="aMode" class="inp text-sm px-2 py-1.5" style="min-width:150px" onchange="onModeChange()">
+          <option value="live" selected>Live faults</option>
+          <option value="history">Historical faults</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-[10px] text-slate-500 uppercase tracking-wide block mb-1">Plant</label>
+        <select id="aPlant" class="inp text-sm px-2 py-1.5" style="min-width:160px" onchange="onPlantChange()">
+          <option value="">All plants</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-[10px] text-slate-500 uppercase tracking-wide block mb-1">Department</label>
+        <select id="aDept" class="inp text-sm px-2 py-1.5" style="min-width:170px" onchange="onDeptChange()">
+          <option value="">All departments</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-[10px] text-slate-500 uppercase tracking-wide block mb-1">Drive</label>
+        <select id="aDrive" class="inp text-sm px-2 py-1.5" style="min-width:190px" onchange="loadAlarms()">
+          <option value="">All drives</option>
+        </select>
+      </div>
+      <div id="dateWrap" class="flex gap-2 items-end">
+        <div>
+          <label class="text-[10px] text-slate-500 uppercase tracking-wide block mb-1">From</label>
+          <input type="date" id="aStart" class="inp text-sm px-2 py-1.5" style="color-scheme:light">
+        </div>
+        <div>
+          <label class="text-[10px] text-slate-500 uppercase tracking-wide block mb-1">To</label>
+          <input type="date" id="aEnd" class="inp text-sm px-2 py-1.5" style="color-scheme:light">
+        </div>
+      </div>
+      <button onclick="loadAlarms()" class="btn btn-amber text-sm px-4 py-1.5">Apply</button>
+      <button onclick="exportAlarms()" class="btn btn-success text-sm px-3 py-1.5">⬇ Export CSV</button>
+      <span class="ml-auto text-xs text-slate-500 flex items-center gap-1 pb-1">
+        <span class="dot live"></span> auto-refresh 5s</span>
+    </div>
+  </div>
+
+  <!-- Episode table -->
+  <div id="liveHint" class="text-xs text-slate-500 px-1 hidden">
+    Showing faults that are active right now — switch to <b>Historical faults</b> for past occurrences.
+  </div>
+
+  <div class="panel rounded-lg overflow-x-auto">
+    <table class="w-full text-sm" style="min-width:920px">
+      <thead class="text-slate-400 text-xs uppercase" style="background:var(--panel-2)">
+        <tr>
+          <th class="text-left px-3 py-2">Start Time</th>
+          <th class="text-left px-3 py-2">End Time</th>
+          <th class="text-right px-3 py-2">Duration</th>
+          <th class="text-left px-3 py-2">Drive</th>
+          <th class="text-left px-3 py-2">Plant</th>
+          <th class="text-left px-3 py-2">Department</th>
+          <th class="text-left px-3 py-2">Fault</th>
+          <th class="text-right px-3 py-2">Peak</th>
+          <th class="text-right px-3 py-2">Target</th>
+          <th class="text-center px-3 py-2">Status</th>
+        </tr>
+      </thead>
+      <tbody id="alarmRows">
+        <tr><td colspan="9" class="text-center text-slate-500 py-8">Loading…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+function _esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function _num(v,d){const n=Number(v);return isFinite(n)?n.toFixed(d):'—';}
+function _dur(s){
+  if(s==null) return '—';
+  s=Math.max(0,parseInt(s));
+  const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60;
+  if(h) return `${h}h ${m}m ${sec}s`;
+  if(m) return `${m}m ${sec}s`;
+  return `${sec}s`;
+}
+let _rows=[], _drives=[], _deptPlant={}, _deptList=[];
+
+async function loadFilters(){
+  try{
+    const j=await fetch('/api/alarms/filters',{cache:'no-store'}).then(r=>r.json());
+    _drives=j.drives||[];
+    _deptPlant=j.dept_plant||{};
+    _deptList=j.departments||[];
+    const plants=[...new Set(Object.values(_deptPlant).filter(Boolean))];
+    const ps=document.getElementById('aPlant'), pcur=ps.value;
+    ps.innerHTML='<option value="">All plants</option>'+
+      plants.map(p=>`<option value="${_esc(p)}">🏭 ${_esc(p)}</option>`).join('');
+    ps.value=[...ps.options].some(o=>o.value===pcur)?pcur:'';
+    fillDepts();
+    fillDrives();
+  }catch(e){}
+}
+// Departments of the selected plant (all of them when no plant is chosen).
+function fillDepts(){
+  const plant=document.getElementById('aPlant').value;
+  const ds=document.getElementById('aDept'), cur=ds.value;
+  const list=_deptList.filter(d=>!plant || _deptPlant[d]===plant);
+  ds.innerHTML='<option value="">All departments</option>'+
+    list.map(d=>`<option value="${_esc(d)}">${_esc(d)}</option>`).join('');
+  ds.value=[...ds.options].some(o=>o.value===cur)?cur:'';
+}
+function fillDrives(){
+  const dept=document.getElementById('aDept').value;
+  const plant=document.getElementById('aPlant').value;
+  const sel=document.getElementById('aDrive'), cur=sel.value;
+  const list=_drives.filter(d=>(!dept || String(d.department)===dept) &&
+                              (!plant || (d.plant||'')===plant));
+  sel.innerHTML='<option value="">All drives</option>'+
+    list.map(d=>`<option value="${d.id}">${_esc(d.name)}</option>`).join('');
+  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'';
+}
+function onPlantChange(){ fillDepts(); fillDrives(); loadAlarms(); }
+function onDeptChange(){ fillDrives(); loadAlarms(); }
+
+function onModeChange(){ loadAlarms(); }
+
+async function loadAlarms(){
+  const mode=document.getElementById('aMode').value;
+  const plant=document.getElementById('aPlant').value;
+  const dept=document.getElementById('aDept').value;
+  const drive=document.getElementById('aDrive').value;
+  const s=document.getElementById('aStart').value;
+  const e=document.getElementById('aEnd').value;
+  document.getElementById('dateWrap').style.display = (mode==='live')?'none':'';
+  const hint=document.getElementById('liveHint');
+  if(hint) hint.classList.toggle('hidden', mode!=='live');
+  const p=new URLSearchParams();
+  p.set('mode', mode);
+  if(dept) p.set('department', dept);
+  if(drive) p.set('device_id', drive);
+  if(mode!=='live'){
+    if(s) p.set('start', s+' 00:00:00');
+    if(e) p.set('end',   e+' 23:59:59');
+  }
+  try{
+    const j=await fetch('/api/alarms?'+p.toString(),{cache:'no-store'}).then(r=>r.json());
+    _rows=j.rows||[];
+  }catch(err){ _rows=[]; }
+  // Plant filter is applied here (rows now carry their plant).
+  if(plant) _rows=_rows.filter(r=>(r.plant||'')===plant);
+  renderRows();
+}
+
+function renderRows(){
+  const tb=document.getElementById('alarmRows');
+  const active=_rows.filter(r=>r.active).length;
+  const durs=_rows.map(r=>r.duration_s).filter(v=>v!=null);
+  document.getElementById('kActive').textContent=active;
+  document.getElementById('kCount').textContent=_rows.length;
+  document.getElementById('kTotal').textContent=durs.length?_dur(durs.reduce((a,b)=>a+b,0)):'—';
+  document.getElementById('kLongest').textContent=durs.length?_dur(Math.max(...durs)):'—';
+
+  if(!_rows.length){
+    const mode=document.getElementById('aMode').value;
+    tb.innerHTML=`<tr><td colspan="10" class="text-center text-slate-500 py-8">${
+      mode==='live' ? 'No faults active right now.' : 'No faults recorded for this period.'}</td></tr>`;
+    return;
+  }
+  tb.innerHTML=_rows.map(r=>{
+    const badge = r.active
+      ? '<span class="px-2 py-0.5 rounded text-xs font-bold" style="background:#fecdd3;color:#be123c">ACTIVE</span>'
+      : '<span class="px-2 py-0.5 rounded text-xs font-bold" style="background:#dcfce7;color:#047857">RESOLVED</span>';
+    const shortLabel=String(r.label||'').replace(String(r.device||''),'').trim()||r.label||r.tag;
+    return `<tr class="border-t" style="border-color:var(--line)">
+      <td class="px-3 py-2 text-slate-300 whitespace-nowrap mono text-xs">${_esc(r.start)||'—'}</td>
+      <td class="px-3 py-2 ${r.active?'text-rose-300':'text-slate-300'} whitespace-nowrap mono text-xs">${r.active?'— running —':(_esc(r.end)||'—')}</td>
+      <td class="px-3 py-2 text-right mono font-bold ${r.active?'text-rose-300':'text-amber-300'} whitespace-nowrap">${_dur(r.duration_s)}</td>
+      <td class="px-3 py-2 text-white">${_esc(r.device)}</td>
+      <td class="px-3 py-2 text-slate-400 whitespace-nowrap">${r.plant?'🏭 '+_esc(r.plant):'<span class="text-slate-600">—</span>'}</td>
+      <td class="px-3 py-2 text-slate-400">${_esc(r.department)||'—'}</td>
+      <td class="px-3 py-2 ${r.active?'text-rose-300':'text-slate-300'}">${_esc(shortLabel)}</td>
+      <td class="px-3 py-2 text-right mono ${r.active?'text-rose-300':'text-slate-300'}">${_num(r.peak!=null?r.peak:r.value,2)}</td>
+      <td class="px-3 py-2 text-right mono text-slate-400">${_num(r.target,2)} <span class="text-slate-600 text-xs">${String(r.cond||'').startsWith('bel')?'▼':'▲'}</span></td>
+      <td class="px-3 py-2 text-center">${badge}</td>
+    </tr>`;
+  }).join('');
+}
+
+function exportAlarms(){
+  const hdr=['Start Time','End Time','Duration','Duration (s)','Drive','Plant','Department','Tag','Fault','Peak','Target','Condition','Status'];
+  const lines=[hdr.join(',')].concat(_rows.map(r=>
+    [r.start, r.active?'':r.end, _dur(r.duration_s), r.duration_s, r.device, r.plant, r.department,
+     r.tag, r.label, (r.peak!=null?r.peak:r.value), r.target, r.cond, r.active?'ACTIVE':'RESOLVED']
+    .map(x=>`"${String(x==null?'':x).replace(/"/g,'""')}"`).join(',')));
+  const blob=new Blob([lines.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='vfd_faults.csv'; a.click();
+}
+
+(function init(){
+  const now=new Date(), z=n=>String(n).padStart(2,'0');
+  const d=`${now.getFullYear()}-${z(now.getMonth()+1)}-${z(now.getDate())}`;
+  document.getElementById('aStart').value=d;
+  document.getElementById('aEnd').value=d;
+  loadFilters();
+  loadAlarms();
+  setInterval(loadAlarms, 5000);
+})();
+</script>
+{% endblock %}

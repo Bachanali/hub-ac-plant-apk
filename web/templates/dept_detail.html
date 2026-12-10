@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}{{ dept.name }} — VFD Monitoring{% endblock %}
+{% block crumb %}<a href="/departments" class="text-slate-400 hover:text-white">Departments</a> / {{ dept.name }}{% endblock %}
+{% block heading %}{{ dept.name }}{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <!-- Top bar: back to departments -->
+  <div class="flex items-center gap-3 flex-wrap" data-alarm-bar>
+    <a href="/departments" class="btn btn-secondary text-sm px-3 py-2">← Back</a>
+    <span class="text-slate-400 text-sm">{{ dept.name }}</span>
+  </div>
+
+  <!-- Dashboard summary panel -->
+  <div class="panel rounded-xl p-4" style="border-radius:14px">
+    <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+      <div class="flex items-center gap-2">
+        <span class="text-amber-400 text-lg">⚡</span>
+        <span class="text-white font-bold">{{ dept.name }} — Live Overview</span>
+      </div>
+      {% if current_user.role in ['Admin'] %}
+      <div class="flex gap-2 items-center flex-wrap">
+        {% if current_user.role == 'Admin' %}
+        <div class="flex items-center gap-1" title="Card width">
+          <span class="text-slate-400 text-xs">↔</span>
+          <input type="range" id="cardW" min="150" max="360" value="200" step="10"
+                 oninput="setCardSize()" class="accent-amber-500" style="width:70px">
+        </div>
+        <div class="flex items-center gap-1" title="Card height">
+          <span class="text-slate-400 text-xs">↕</span>
+          <input type="range" id="cardH" min="120" max="280" value="160" step="10"
+                 oninput="setCardSize()" class="accent-amber-500" style="width:70px">
+        </div>
+        <button onclick="toggleArrange()" id="arrangeBtn" class="btn btn-secondary text-sm px-3 py-2">⇅ Arrange Cards</button>
+        <button onclick="openThemeModal()" class="btn btn-secondary text-sm px-3 py-2">🎨 Card Theme</button>
+        {% endif %}
+        <button onclick="openLinkModal()" class="btn btn-secondary text-sm px-3 py-2">🔗 Data Link</button>
+      </div>
+      {% endif %}
+    </div>
+    <div class="stat-strip">
+      <div class="stat-cell" style="--sc-accent:#f59e0b">
+        <div class="sc-accent"></div>
+        <div class="sc-val" id="totalKw" style="color:#b45309">--</div>
+        <div class="sc-label">Total Active Power · kW</div>
+      </div>
+      <div class="stat-cell" style="--sc-accent:#10b981">
+        <div class="sc-accent"></div>
+        <div class="sc-val" id="totalKwh" style="color:#047857">--</div>
+        <div class="sc-label">Today Energy · kWh</div>
+      </div>
+      <div class="stat-cell" style="--sc-accent:#22d3ee">
+        <div class="sc-accent"></div>
+        <div class="sc-val" id="onlineCount" style="color:#22d3ee">--</div>
+        <div class="sc-label">Drives Online</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Device cards -->
+  <div id="deptDevCards" class="grid gap-3" data-skeleton="card:8"
+       style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))"></div>
+
+  <!-- kW Line Chart -->
+  <div class="panel rounded-xl p-4">
+    <div class="flex flex-wrap gap-2 items-center mb-3">
+      <div class="flex-1">
+        <h3 class="text-white font-semibold">Trend</h3>
+        <div class="text-slate-500 text-xs">Per device trend</div>
+      </div>
+      <input type="datetime-local" id="tStart" class="inp text-xs px-2 py-1.5" style="max-width:170px">
+      <span class="text-slate-500 text-xs">→</span>
+      <input type="datetime-local" id="tEnd"   class="inp text-xs px-2 py-1.5" style="max-width:170px">
+      <div class="relative" id="trendMeterWrap" style="min-width:150px">
+        <button onclick="toggleTrendMeters(event)" id="trendMeterBtn" type="button"
+                class="inp text-xs px-2 py-1.5 w-full text-left" style="cursor:pointer">Drives</button>
+        <div id="trendMeterMenu" class="hidden absolute right-0 z-30 mt-1 rounded-lg p-1"
+             style="min-width:230px;max-height:280px;overflow-y:auto;background:#f1f5f9;border:1px solid #1e293b;box-shadow:0 8px 24px rgba(0,0,0,.5)"></div>
+      </div>
+      <div class="relative" id="trendTagWrap" style="min-width:170px">
+        <button onclick="toggleTrendTags(event)" id="trendTagBtn" type="button"
+                class="inp text-xs px-2 py-1.5 w-full text-left" style="cursor:pointer">⚡ Active Power (kW)</button>
+        <div id="trendTagMenu" class="hidden absolute right-0 z-30 mt-1 rounded-lg p-1"
+             style="min-width:210px;max-height:260px;overflow-y:auto;background:#f1f5f9;border:1px solid #1e293b;box-shadow:0 8px 24px rgba(0,0,0,.5)"></div>
+      </div>
+      <button onclick="loadTrend()" id="trendApplyBtn" class="btn btn-amber text-xs px-3 py-1.5">Apply</button>
+      <button onclick="exportTrend()" class="btn btn-success text-xs px-2 py-1.5">⬇ Export</button>
+    </div>
+    <!-- Device toggle pills -->
+    <div id="trendToggles"></div>
+    <div class="relative" style="height:220px">
+      <canvas id="trendChart"></canvas>
+      <div id="trendEmpty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center">
+        <div class="text-slate-400 text-sm">No logged data for this period</div>
+        <div class="text-slate-600 text-xs mt-1">Enable logging in <strong class="text-amber-400">Data Logging</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- kWh Bar Chart -->
+  <div class="panel rounded-xl p-4">
+    <div class="flex flex-wrap gap-2 items-center mb-3">
+      <div class="flex-1">
+        <h3 class="text-white font-semibold">Energy Consumption (kWh)</h3>
+        <div class="text-slate-500 text-xs">Per device per period</div>
+      </div>
+      <select id="kwhPeriod" onchange="onKwhPeriodChange()" class="inp text-xs px-2 py-1.5" style="max-width:120px">
+        <option value="daily">Daily</option>
+        <option value="monthly">Monthly</option>
+        <option value="yearly">Yearly</option>
+      </select>
+      <input type="month" id="kwhMonth" onchange="loadKwh()" class="inp text-xs px-2 py-1.5" style="max-width:150px;color-scheme:light">
+      <select id="kwhYear" onchange="loadKwh()" class="inp text-xs px-2 py-1.5" style="max-width:100px;display:none"></select>
+      <button onclick="exportKwh()" class="btn btn-success text-xs px-2 py-1.5">⬇ Export</button>
+    </div>
+    <!-- Device toggles for kWh -->
+    <div id="kwhToggles"></div>
+    <div class="relative" style="height:200px">
+      <canvas id="kwhChart"></canvas>
+      <div id="kwhEmpty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center">
+        <div class="text-slate-400 text-sm">No kWh data logged</div>
+        <div class="text-slate-600 text-xs mt-1">Enable device logging in Data Logging page</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Data Link Modal -->
+<div id="linkModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-5 w-full max-w-lg mx-4 max-h-[80vh] flex flex-col">
+    <h3 class="text-white font-bold text-lg mb-1">Data Link — {{ dept.name }}</h3>
+    <p class="text-slate-400 text-xs mb-4">Select drives that belong to this department.</p>
+    <div id="linkDevList" class="flex-1 overflow-y-auto space-y-2 mb-4"></div>
+    <div class="flex justify-end gap-3">
+      <button onclick="document.getElementById('linkModal').classList.add('hidden')" class="btn btn-ghost px-4 py-2 text-sm">Cancel</button>
+      <button onclick="saveLink()" class="btn btn-amber px-4 py-2 text-sm">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Card Theme Modal (Admin) -->
+{% if current_user.role == 'Admin' %}
+<div id="themeModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-5 w-full max-w-lg mx-4 max-h-[85vh] overflow-y-auto">
+    <h3 class="text-white font-bold text-lg mb-1">🎨 Card Theme</h3>
+    <p class="text-slate-400 text-xs mb-4">Set colors and text sizes for all drive cards. Saved for every user.</p>
+
+    <div class="text-xs text-slate-400 font-bold uppercase mb-2">Colors</div>
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <label class="flex items-center justify-between text-sm text-white">Background
+        <input type="color" id="th_bg" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">Drive name
+        <input type="color" id="th_title" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">kW value
+        <input type="color" id="th_kw" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">kWh value
+        <input type="color" id="th_kwh" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">PF value
+        <input type="color" id="th_pf" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">Voltage
+        <input type="color" id="th_volt" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">Current
+        <input type="color" id="th_amp" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">Label text
+        <input type="color" id="th_label" class="ml-2 h-8 w-14"></label>
+    </div>
+
+    <div class="text-xs text-slate-400 font-bold uppercase mb-2">Text size (px)</div>
+    <div class="grid grid-cols-3 gap-3 mb-4">
+      <label class="text-sm text-white">Title
+        <input type="number" id="th_titleSize" min="9" max="28" class="inp w-full mt-1"></label>
+      <label class="text-sm text-white">Value
+        <input type="number" id="th_valueSize" min="10" max="40" class="inp w-full mt-1"></label>
+      <label class="text-sm text-white">Label
+        <input type="number" id="th_labelSize" min="7" max="18" class="inp w-full mt-1"></label>
+    </div>
+    <div class="mb-4">
+      <label class="text-sm text-white">Corner radius (px)
+        <input type="number" id="th_radius" min="0" max="30" class="inp w-full mt-1"></label>
+    </div>
+
+    <div class="flex justify-between gap-3">
+      <button onclick="resetTheme()" class="btn btn-ghost px-4 py-2 text-sm" style="color:#be123c">Reset to default</button>
+      <div class="flex gap-2">
+        <button onclick="document.getElementById('themeModal').classList.add('hidden')" class="btn btn-ghost px-4 py-2 text-sm">Cancel</button>
+        <button onclick="saveTheme()" class="btn btn-amber px-4 py-2 text-sm">Apply &amp; Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/dept_detail.js?v={{ asset_v('js/dept_detail.js') }}"></script>
+<script>initDeptDetail({{ dept_id }});</script>
+{% endblock %}

@@ -1,0 +1,809 @@
+{% extends "base.html" %}
+{% block title %}Tag Mapping — VFD Monitoring{% endblock %}
+{% block crumb %}Configuration / Tag Mapping{% endblock %}
+{% block heading %}Tag Mapping{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <!-- ════ HOW IT WORKS (info banner) ════ -->
+  <div class="rounded-lg px-4 py-3 text-sm" style="background:#eff6ff;border:1px solid #bfdbfe">
+    <div class="flex items-center gap-2 text-amber-400 font-semibold mb-1">💡 How Tag Mapping Works</div>
+    <div class="text-slate-300 text-xs leading-relaxed">
+      <strong class="text-white">Step 1</strong> — Select your device below. &nbsp;|&nbsp;
+      <strong class="text-white">Step 2</strong> — Choose a VFD template (Delta, ABB, Schneider…) and click <strong class="text-amber-400">Auto-Map</strong> — all registers are created instantly. &nbsp;|&nbsp;
+      <strong class="text-white">Step 3</strong> — Or click <strong class="text-white">+ Add Register</strong> to map one register manually.
+    </div>
+  </div>
+
+  <!-- ════ MAIN TOOLBAR ════ -->
+  <div class="panel rounded-xl p-4">
+    <div class="flex flex-wrap gap-3 items-end" data-alarm-bar>
+      <!-- Plant filter -->
+      <div style="min-width:170px">
+        <label class="text-xs text-slate-400 block mb-1">1. Plant</label>
+        <select id="fPlant" class="inp w-full" onchange="onPlantChange()">
+          <option value="">-- All plants --</option>
+        </select>
+      </div>
+      <!-- Department filter -->
+      <div style="min-width:190px">
+        <label class="text-xs text-slate-400 block mb-1">2. Department</label>
+        <select id="fDept" class="inp w-full" onchange="onDeptChange()">
+          <option value="">-- All departments --</option>
+        </select>
+      </div>
+      <!-- Device select -->
+      <div class="flex-1 min-w-0" style="min-width:200px">
+        <label class="text-xs text-slate-400 block mb-1">3. Select Device</label>
+        <select id="fDevice" class="inp w-full" onchange="onDeviceChange()">
+          <option value="">-- Select a device --</option>
+        </select>
+      </div>
+      <!-- Template select -->
+      <div class="flex-1" style="min-width:220px">
+        <label class="text-xs text-slate-400 block mb-1">4. Select VFD Template (optional)</label>
+        <select id="fTemplate" class="inp w-full">
+          <option value="">-- Select template --</option>
+        </select>
+      </div>
+      <!-- Actions -->
+      <div class="flex gap-2 flex-shrink-0">
+        {% if current_user.role in ['Admin'] %}
+        <div>
+          <label class="text-xs text-transparent block mb-1">.</label>
+          <button onclick="applyTemplate()" class="btn btn-amber px-4 py-2 text-sm">
+            ⚡ Auto-Map Registers
+          </button>
+        </div>
+        <div>
+          <label class="text-xs text-transparent block mb-1">.</label>
+          <button onclick="openAddReg()" class="btn btn-secondary px-4 py-2 text-sm">
+            + Add Register
+          </button>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- ════ REGISTER MAP TABLE ════ -->
+  <div class="panel rounded-xl" id="regMapPanel">
+    <div class="panel-h flex items-center justify-between">
+      <div>
+        <h2 class="text-white font-bold" id="regMapTitle">Register Map</h2>
+        <div class="sub" id="regMapSub">Select a device above to view its register mappings.</div>
+      </div>
+      <span id="regCount" class="text-xs text-slate-500"></span>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="grid">
+        <thead><tr>
+          <th style="width:90px">Register</th>
+          <th style="width:110px">Tag Name</th>
+          <th>Data Type</th>
+          <th style="width:80px">Scale ×</th>
+          <th style="width:70px">Unit</th>
+          <th style="width:90px">Access</th>
+          <th style="width:120px">Target / Alarm</th>
+          {% if current_user.role in ['Admin'] %}
+          <th style="width:100px;text-align:right">Actions</th>
+          {% endif %}
+        </tr></thead>
+        <tbody id="tagRows">
+          <tr><td colspan="8" class="empty">Select a device above to see its register mappings.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════ TEMPLATE LIBRARY (collapsible) ════ -->
+  <div class="panel rounded-xl">
+    <button onclick="toggleTmpls()" class="w-full text-left panel-pad flex items-center justify-between">
+      <div>
+        <span class="text-white font-bold">VFD Template Library</span>
+        <span class="text-slate-400 text-xs ml-2" id="tmplCount"></span>
+      </div>
+      <span id="tmplToggleIcon" class="text-slate-400">▶ Expand</span>
+    </button>
+    <div id="tmplSection" class="hidden">
+      <div class="px-4 pb-3 flex justify-end">
+        {% if current_user.role in ['Admin'] %}
+        <button onclick="openNewTmpl()" class="btn btn-secondary text-sm px-3 py-1.5">+ New Template</button>
+        {% endif %}
+      </div>
+      <div id="tmplCards" class="px-4 pb-4 grid gap-3" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══ Add/Edit Single Register Modal ═══ -->
+<div id="regModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-5 w-full max-w-lg mx-4">
+    <h3 id="regModalTitle" class="text-white font-bold text-lg mb-4">Add Register</h3>
+    <div class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-sm text-white">Register Address *
+            <span class="text-slate-500 font-normal text-xs ml-1">(e.g. 40001)</span>
+          </label>
+          <input id="rAddr" class="inp w-full mt-1" type="number" placeholder="40001">
+        </div>
+        <div>
+          <label class="text-sm text-white">Tag Name *
+            <span class="text-slate-500 font-normal text-xs ml-1">(e.g. kW)</span>
+          </label>
+          <input id="rTag" class="inp w-full mt-1" placeholder="kW">
+        </div>
+      </div>
+      <div>
+        <label class="text-sm text-white">Register Type
+          <span class="text-slate-500 font-normal text-xs ml-1">(Modbus object)</span>
+        </label>
+        <select id="rRegType" class="inp w-full mt-1">
+          <option value="holding">Holding Register (4xxxx) — read / write word</option>
+          <option value="input">Input Register (3xxxx) — read-only word</option>
+          <option value="coil">Coil (0xxxx) — read / write bit</option>
+          <option value="discrete">Discrete Input (1xxxx) — read-only bit</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-sm text-white">Write Function
+          <span class="text-slate-500 font-normal text-xs ml-1">(holding register writes)</span>
+        </label>
+        <select id="rWriteFc" class="inp w-full mt-1">
+          <option value="">Auto — single reg → FC06, multi → FC10</option>
+          <option value="fc06">FC06 — Write Single Register (0x06)</option>
+          <option value="fc10">FC10 — Write Multiple Registers (0x10)</option>
+        </select>
+      </div>
+      <div>
+        <label class="text-sm text-white">Data Type / Word Order</label>
+        <select id="rDtype" class="inp w-full mt-1">
+          <optgroup label="═ 16-bit (1 Register) ═">
+            <option value="Word">Word — Uint16 unsigned  (0 … 65535)</option>
+            <option value="Short">Short — Int16 signed  (-32768 … 32767)</option>
+            <option value="BCD">BCD — 16-bit Binary Coded Decimal</option>
+          </optgroup>
+          <optgroup label="═ 32-bit (2 Registers) — First Word HIGH = AB CD (default) ═">
+            <option value="Long" selected>Long — Int32 signed  (ABCD Hi-First)</option>
+            <option value="DWord">DWord — Uint32 unsigned  (ABCD Hi-First)</option>
+            <option value="Float">Float — Float32 IEEE-754  (ABCD Hi-First)</option>
+            <option value="LBCD">LBCD — 32-bit Binary Coded Decimal</option>
+          </optgroup>
+          <optgroup label="═ 32-bit (2 Registers) — First Word LOW = CD AB ═">
+            <option value="Long_LW">Long_LW — Int32 signed  (CDAB Lo-First)</option>
+            <option value="DWord_LW">DWord_LW — Uint32 unsigned  (CDAB Lo-First)</option>
+            <option value="Float_LW">Float_LW — Float32 IEEE-754  (CDAB Lo-First)</option>
+          </optgroup>
+          <optgroup label="═ 64-bit (4 Registers) ═">
+            <option value="Double">Double — Float64 IEEE-754  (Hi-First)</option>
+            <option value="QWord">QWord — Uint64 unsigned  (Hi-First)</option>
+            <option value="LLong">LLong — Int64 signed  (Hi-First)</option>
+            <option value="Double_LW">Double_LW — Float64  (Lo-First CDAB)</option>
+            <option value="QWord_LW">QWord_LW — Uint64  (Lo-First CDAB)</option>
+          </optgroup>
+          </select>
+                <div class="mt-1 px-1 rounded text-xs leading-relaxed" style="background:#eff6ff;border:1px solid #bfdbfe;padding:6px 10px">
+          <span style="color:#64748b">Kepware match: </span>
+          <span style="color:#b45309">Long = Int32</span> &nbsp;|&nbsp;
+          <span style="color:#b45309">DWord = Uint32</span> &nbsp;|&nbsp;
+          <span style="color:#b45309">Float = Float32</span> &nbsp;|&nbsp;
+          <span style="color:#b45309">Double = Float64</span> &nbsp;|&nbsp;
+          <span style="color:#b45309">Word = Uint16</span><br>
+          <span style="color:#64748b">Most drives send scaled integers → </span>
+          <span style="color:#047857">ABCD (Hi-First = default)</span> &nbsp;|&nbsp;
+          <span style="color:#64748b">Eastron SDM → </span>
+          <span style="color:#06b6d4">CDAB (Lo-First = _LW)</span>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-sm text-white">Scale / Multiplier
+            <span class="text-slate-500 font-normal text-xs ml-1">(usually 1)</span>
+          </label>
+          <input id="rMult" class="inp w-full mt-1" type="number" step="any" value="1"
+                 placeholder="e.g. 0.1 if drive sends 10× raw">
+        </div>
+        <div>
+          <label class="text-sm text-white">Unit
+            <span class="text-slate-500 font-normal text-xs ml-1">(kW, V, A…)</span>
+          </label>
+          <input id="rUnit" class="inp w-full mt-1" placeholder="kW">
+        </div>
+      </div>
+
+      <!-- Access + target-based alarm -->
+      <div class="border-t border-slate-700 pt-3 mt-1">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-sm text-white">Access
+              <span class="text-slate-500 font-normal text-xs ml-1">(who can change it)</span></label>
+            <select id="rAccess" class="inp w-full mt-1">
+              <option value="read">Read only</option>
+              <option value="readwrite">Read / Write</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-sm text-white">Alarm Condition</label>
+            <select id="rCond" class="inp w-full mt-1">
+              <option value="above">Alarm when ABOVE target</option>
+              <option value="below">Alarm when BELOW target</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-3">
+          <div>
+            <label class="text-sm text-white">Target
+              <span class="text-slate-500 font-normal text-xs ml-1">(blank = no alarm)</span></label>
+            <input id="rTarget" class="inp w-full mt-1" type="number" step="any" placeholder="e.g. 10">
+          </div>
+          <div>
+            <label class="text-sm text-white">Alarm Label
+              <span class="text-slate-500 font-normal text-xs ml-1">(optional)</span></label>
+            <input id="rAlarmLabel" class="inp w-full mt-1" placeholder="auto: e.g. Output Current High">
+          </div>
+        </div>
+
+        <!-- Allowed write range (used to build the value picker) -->
+        <div id="wrRangeBox" class="grid grid-cols-3 gap-3 mt-3">
+          <div>
+            <label class="text-sm text-white">Write Min</label>
+            <input id="rWMin" class="inp w-full mt-1" type="number" step="any" placeholder="0">
+          </div>
+          <div>
+            <label class="text-sm text-white">Write Max</label>
+            <input id="rWMax" class="inp w-full mt-1" type="number" step="any" placeholder="50">
+          </div>
+          <div>
+            <label class="text-sm text-white">Step</label>
+            <input id="rWStep" class="inp w-full mt-1" type="number" step="any" placeholder="0.5">
+          </div>
+        </div>
+        <div class="text-slate-500 text-xs mt-1">
+          Read/Write tags are set from a dropdown built from this range — blank uses
+          sensible defaults for the unit (Hz → 0–50 step 0.5).
+        </div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-3 mt-4">
+      <button onclick="closeRegModal()" class="btn btn-ghost px-4 py-2 text-sm">Cancel</button>
+      <button onclick="saveReg()" class="btn btn-amber px-4 py-2 text-sm" id="rSaveBtn">Add Register</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ New/Edit Template Modal ═══ -->
+<div id="tmplModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-5 w-full max-w-md mx-4">
+    <h3 id="tmplModalTitle" class="text-white font-bold text-lg mb-4">New Template</h3>
+    <div class="space-y-3">
+      <div><label class="text-sm text-white">Template Name *</label>
+        <input id="tName" class="inp w-full mt-1" placeholder="e.g. My Lovato DMG210"></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-sm text-white">Make</label>
+          <input id="tMake" class="inp w-full mt-1" placeholder="Lovato"></div>
+        <div><label class="text-sm text-white">Model</label>
+          <input id="tModel" class="inp w-full mt-1" placeholder="DMG210"></div>
+      </div>
+      <div><label class="text-sm text-white">Description</label>
+        <input id="tDesc" class="inp w-full mt-1"></div>
+    </div>
+    <div class="flex justify-end gap-3 mt-4">
+      <button onclick="closeTmplModal()" class="btn btn-ghost px-4 py-2 text-sm">Cancel</button>
+      <button onclick="saveTmpl()" class="btn btn-amber px-4 py-2 text-sm">Save Template</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ View Template Registers Modal ═══ -->
+<div id="tmplRegsModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl w-full max-w-3xl mx-4" style="max-height:80vh;display:flex;flex-direction:column">
+    <div class="panel-h flex items-center justify-between">
+      <div>
+        <h3 id="tRegsTitle" class="text-white font-bold"></h3>
+        <div class="sub" id="tRegsSub"></div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="openAddTReg()" class="btn btn-amber btn-sm">+ Add Register</button>
+        <button onclick="closeTRegsModal()" class="btn btn-ghost btn-sm">Close</button>
+      </div>
+    </div>
+    <div style="overflow:auto;flex:1">
+      <table class="grid">
+        <thead><tr>
+          <th>Register</th><th>Tag</th><th>Data Type</th><th>Scale</th><th>Unit</th>
+          <th style="text-align:right">Del</th>
+        </tr></thead>
+        <tbody id="tRegRows"></tbody>
+      </table>
+    </div>
+    <div class="panel-pad text-slate-500 text-xs" id="tRegCount"></div>
+  </div>
+</div>
+
+<!-- ═══ Add Template Register Modal ═══ -->
+<div id="tRegAddModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-5 w-full max-w-md mx-4">
+    <h3 class="text-white font-bold text-lg mb-4">Add Register to Template</h3>
+    <div class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-sm text-white">Register *</label>
+          <input id="trAddr" class="inp w-full mt-1" type="number" placeholder="40001"></div>
+        <div><label class="text-sm text-white">Tag Name *</label>
+          <input id="trTag" class="inp w-full mt-1" placeholder="kW"></div>
+      </div>
+      <div><label class="text-sm text-white">Register Type <span class="text-slate-500 text-xs">(Modbus object)</span></label>
+        <select id="trRegType" class="inp w-full mt-1">
+          <option value="holding">Holding Register (4xxxx) — read / write word</option>
+          <option value="input">Input Register (3xxxx) — read-only word</option>
+          <option value="coil">Coil (0xxxx) — read / write bit</option>
+          <option value="discrete">Discrete Input (1xxxx) — read-only bit</option>
+        </select></div>
+      <div><label class="text-sm text-white">Data Type</label>
+        <select id="trDtype" class="inp w-full mt-1">
+          <optgroup label="═ 16-bit (1 Register) ═">
+            <option value="Word">Word — Uint16 unsigned  (0 … 65535)</option>
+            <option value="Short">Short — Int16 signed  (-32768 … 32767)</option>
+            <option value="BCD">BCD — 16-bit Binary Coded Decimal</option>
+          </optgroup>
+          <optgroup label="═ 32-bit (2 Registers) — First Word HIGH = AB CD (default) ═">
+            <option value="Long" selected>Long — Int32 signed  (ABCD Hi-First)</option>
+            <option value="DWord">DWord — Uint32 unsigned  (ABCD Hi-First)</option>
+            <option value="Float">Float — Float32 IEEE-754  (ABCD Hi-First)</option>
+            <option value="LBCD">LBCD — 32-bit Binary Coded Decimal</option>
+          </optgroup>
+          <optgroup label="═ 32-bit (2 Registers) — First Word LOW = CD AB ═">
+            <option value="Long_LW">Long_LW — Int32 signed  (CDAB Lo-First)</option>
+            <option value="DWord_LW">DWord_LW — Uint32 unsigned  (CDAB Lo-First)</option>
+            <option value="Float_LW">Float_LW — Float32 IEEE-754  (CDAB Lo-First)</option>
+          </optgroup>
+          <optgroup label="═ 64-bit (4 Registers) ═">
+            <option value="Double">Double — Float64 IEEE-754  (Hi-First)</option>
+            <option value="QWord">QWord — Uint64 unsigned  (Hi-First)</option>
+            <option value="LLong">LLong — Int64 signed  (Hi-First)</option>
+            <option value="Double_LW">Double_LW — Float64  (Lo-First CDAB)</option>
+            <option value="QWord_LW">QWord_LW — Uint64  (Lo-First CDAB)</option>
+          </optgroup>
+          </select></div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="text-sm text-white">Scale</label>
+          <input id="trMult" class="inp w-full mt-1" type="number" step="any" value="1"></div>
+        <div><label class="text-sm text-white">Unit</label>
+          <input id="trUnit" class="inp w-full mt-1" placeholder="kW"></div>
+      </div>
+    </div>
+    <div class="flex justify-end gap-3 mt-4">
+      <button onclick="closeTRegAdd()" class="btn btn-ghost px-4 py-2 text-sm">Cancel</button>
+      <button onclick="saveTReg()" class="btn btn-amber px-4 py-2 text-sm">Add</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<style>
+  .tmpl-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;
+             box-shadow:var(--shadow-sm);transition:box-shadow .18s ease,transform .18s ease}
+  .tmpl-card:hover{box-shadow:var(--shadow-md);transform:translateY(-2px)}
+  .tmpl-card .tc-name{font-weight:700;font-size:.9rem;color:var(--txt)}
+  .tmpl-card .tc-model{font-size:.72rem;color:#556074;margin-bottom:4px;font-weight:600}
+  .tmpl-card .tc-desc{font-size:.72rem;color:#6b7688;margin-bottom:12px;line-height:1.45}
+  .tc-btn{font-size:.72rem;padding:6px 10px;border-radius:7px;font-weight:600;
+          border:1px solid var(--line);background:#f8fafc;color:var(--txt-dim);
+          cursor:pointer;transition:.15s}
+  .tc-btn:hover{background:#fff;border-color:#0e7490;color:#0e7490}
+  .tc-copy:hover{border-color:#047857;color:#047857}
+  .tc-edit:hover{border-color:#b45309;color:#b45309}
+  .tc-del:hover{border-color:#dc2626;color:#dc2626;background:#fef2f2}
+</style>
+<script>
+const _canEdit={{ 'true' if current_user.role in ['Admin'] else 'false' }};
+let ALL_DEVICES=[], ALL_TMPLS=[], _editTagId=null, _editTmplId=null, _openTmplId=null, _editTRegId=null;
+let _tmplsVisible=false;
+
+const DT_LABELS={
+  // Kepware names
+  'Word':'Word (Uint16)','Short':'Short (Int16)',
+  'Long':'Long (Int32 Hi)','Long_LW':'Long_LW (Int32 Lo)',
+  'DWord':'DWord (Uint32 Hi)','DWord_LW':'DWord_LW (Uint32 Lo)',
+  'Float':'Float (Float32 Hi)','Float_LW':'Float_LW (Float32 Lo)',
+  'Double':'Double (Float64)','Double_LW':'Double_LW (Float64 Lo)',
+  'QWord':'QWord (Uint64)','QWord_LW':'QWord_LW (Uint64 Lo)',
+  'LLong':'LLong (Int64)','BCD':'BCD 16-bit','LBCD':'LBCD 32-bit',
+  // Legacy raw names
+  'Int16':'Word Signed','Uint16':'Word Unsigned',
+  'Float32':'DWord Float (Hi)','Float32_LW':'DWord Float (Lo)',
+  'Int32':'DWord Int (Hi)','Int32_LW':'DWord Int (Lo)',
+  'Uint32':'DWord UInt (Hi)','Uint32_LW':'DWord UInt (Lo)',
+  'Float64':'QWord Float64','Float64_LW':'QWord Float64 (Lo)','Int64':'QWord Int64',
+};
+function dtl(k){return DT_LABELS[k]||k||'—';}
+function _tgtCell(t){
+  const v=String(t.target==null?'':t.target).trim();
+  if(v===''||v.toLowerCase()==='nan') return '<span class="text-slate-600">—</span>';
+  const arrow=String(t.target_cond||'above').startsWith('bel')?'▼':'▲';
+  const lbl=(t.alarm_label&&String(t.alarm_label).trim())||((t.name||'')+' '+(String(t.target_cond||'above').startsWith('bel')?'Low':'High'));
+  return `<span class="text-amber-300 mono">${arrow} ${v}</span> <span class="text-slate-500">${lbl}</span>`;
+}
+function _regTypeBadge(rt){
+  rt=(rt||'holding').toLowerCase();
+  if(rt==='holding'||!rt) return '';
+  const m={input:['Input','#0ea5e9'],coil:['Coil','#f59e0b'],discrete:['Discrete','#a78bfa']};
+  const x=m[rt]; if(!x) return '';
+  return ` <span style="font-size:9px;font-weight:700;color:${x[1]};border:1px solid ${x[1]}55;border-radius:4px;padding:1px 4px;margin-left:4px">${x[0]}</span>`;
+}
+function esc(s){return String(s||'').replace(/'/g,"\\'");}
+
+/* ══ Init ══ */
+(async()=>{
+  [ALL_DEVICES, ALL_TMPLS]=await Promise.all([
+    fetch('/api/devices').then(r=>r.json()).catch(()=>[]),
+    fetch('/api/templates').then(r=>r.json()).catch(()=>[]),
+  ]);
+  // Populate plant dropdown (only plants that actually have drives)
+  const plants=[...new Set(ALL_DEVICES.map(d=>d.plant).filter(Boolean))].sort();
+  const fplant=document.getElementById('fPlant');
+  fplant.innerHTML='<option value="">-- All plants --</option>'
+    +plants.map(p=>`<option value="${esc(p)}">🏭 ${esc(p)}</option>`).join('');
+  // Populate department dropdown (unique departments from devices)
+  _fillDeptDropdown();
+  // Populate device dropdown (all devices initially)
+  _fillDeviceDropdown('');
+  // Populate template dropdown
+  const ft=document.getElementById('fTemplate');
+  ft.innerHTML='<option value="">-- Select template --</option>'
+    +ALL_TMPLS.map(t=>`<option value="${t.id}">${t.name}${t.make?' — '+t.make:''}${t.model?' '+t.model:''}</option>`).join('');
+
+  document.getElementById('tmplCount').textContent=`(${ALL_TMPLS.length} templates)`;
+  renderTmplCards();
+})();
+
+/* Department dropdown, narrowed to the selected plant. */
+function _fillDeptDropdown(){
+  const plant=document.getElementById('fPlant').value;
+  const src = plant ? ALL_DEVICES.filter(d=>String(d.plant||'')===plant) : ALL_DEVICES;
+  const depts=[...new Set(src.map(d=>d.department).filter(Boolean))].sort();
+  const fdept=document.getElementById('fDept');
+  const cur=fdept.value;
+  fdept.innerHTML='<option value="">-- All departments --</option>'
+    +depts.map(dp=>`<option value="${esc(dp)}">${dp}</option>`).join('');
+  fdept.value=[...fdept.options].some(o=>o.value===cur)?cur:'';
+}
+
+/* Fill the device dropdown, narrowed by the plant and/or department. */
+function _fillDeviceDropdown(deptFilter){
+  const fd=document.getElementById('fDevice');
+  const plant=document.getElementById('fPlant').value;
+  let list = ALL_DEVICES;
+  if(plant) list=list.filter(d=>String(d.plant||'')===plant);
+  if(deptFilter) list=list.filter(d=>String(d.department||'')===String(deptFilter));
+  if(!list.length){
+    fd.innerHTML='<option value="">'+(ALL_DEVICES.length?'No devices in this plant/department':'No devices — add a device first')+'</option>';
+  } else {
+    fd.innerHTML='<option value="">-- Select a device --</option>'
+      +list.map(d=>`<option value="${d.id}">${d.name}${deptFilter?'':' ('+(d.plant?d.plant+' › ':'')+(d.department||'?')+')'}</option>`).join('');
+  }
+}
+
+/* ══ Plant change → restart the cascade from departments ══ */
+function onPlantChange(){
+  _fillDeptDropdown();
+  document.getElementById('fDept').value='';
+  _fillDeviceDropdown('');
+  onDeviceChange();
+}
+
+/* ══ Department change → filter device list ══ */
+function onDeptChange(){
+  const dep=document.getElementById('fDept').value;
+  _fillDeviceDropdown(dep);
+  // reset the register map since device selection cleared
+  onDeviceChange();
+}
+
+/* ══ Device change ══ */
+function onDeviceChange(){
+  const did=document.getElementById('fDevice').value;
+  if(!did){
+    document.getElementById('regMapTitle').textContent='Register Map';
+    document.getElementById('regMapSub').textContent='Select a device above to view its registers.';
+    document.getElementById('tagRows').innerHTML='<tr><td colspan="8" class="empty">Select a device above.</td></tr>';
+    document.getElementById('regCount').textContent='';
+    return;
+  }
+  const dev=ALL_DEVICES.find(d=>String(d.id)===String(did));
+  document.getElementById('regMapTitle').textContent=`Register Map — ${dev?dev.name:''}`;
+  document.getElementById('regMapSub').textContent='All Modbus registers mapped for this device.';
+  loadTags();
+}
+
+/* ══ Tag table ══ */
+async function loadTags(){
+  const did=document.getElementById('fDevice').value;
+  if(!did) return;
+  const allTags=await fetch(`/api/tags?_=${Date.now()}`,{cache:'no-store'}).then(r=>r.json()).catch(()=>[]);
+  const tags=allTags.filter(t=>String(t.device_id)===String(did));
+  document.getElementById('regCount').textContent=tags.length?`${tags.length} register${tags.length!==1?'s':''}` :'';
+  const tb=document.getElementById('tagRows');
+  if(!tags.length){
+    tb.innerHTML=`<tr><td colspan="8" class="empty">
+      No registers mapped yet.<br>
+      <span class="text-slate-400">Choose a template above and click <strong class="text-amber-400">Auto-Map Registers</strong>, or click <strong class="text-white">+ Add Register</strong> to add manually.</span>
+    </td></tr>`;
+    return;
+  }
+  tb.innerHTML=tags.map(t=>`
+    <tr>
+      <td class="mono font-semibold text-amber-300">${t.register}</td>
+      <td><span class="badge badge-role">${t.name}</span></td>
+      <td class="text-slate-300 text-xs">${dtl(t.data_type)}${_regTypeBadge(t.reg_type)}</td>
+      <td class="mono text-slate-300">${t.multiplier||1}</td>
+      <td class="text-slate-400">${t.unit||'—'}</td>
+      <td>${String(t.access||'read')==='readwrite'?'<span class="badge" style="background:#dbeafe;color:#1d4ed8">R/W</span>':'<span class="text-slate-500 text-xs">Read</span>'}</td>
+      <td class="text-xs">${_tgtCell(t)}</td>
+      ${_canEdit?`<td style="text-align:right">
+        <button onclick="openEditReg(${t.id})" class="btn btn-sm btn-ghost mr-1">Edit</button>
+        <button onclick="delTag(${t.id},'${esc(t.name)}')" class="btn btn-sm btn-danger">Del</button>
+      </td>`:''}
+    </tr>`).join('');
+}
+
+/* ══ Apply Template ══ */
+async function applyTemplate(){
+  const did=document.getElementById('fDevice').value;
+  const tid=document.getElementById('fTemplate').value;
+  if(!did){alert('Please select a device first.');return;}
+  if(!tid){alert('Please select a VFD template first.');return;}
+  const dev=ALL_DEVICES.find(d=>String(d.id)===String(did));
+  const tmpl=ALL_TMPLS.find(t=>String(t.id)===String(tid));
+  if(!confirm(`Apply template "${tmpl?.name}" to "${dev?.name}"?\n\nThis will auto-create all register mappings. Existing tags with the same name will be skipped.`))return;
+  const r=await fetch(`/api/device/${did}/apply-template/${tid}`,{method:'POST'});
+  const d=await r.json();
+  if(d.ok){loadTags();typeof toast!=='undefined'&&toast(`Registers mapped to ${dev?.name}`,'success');}
+}
+
+/* ══ Add / Edit register ══ */
+function openAddReg(){
+  const did=document.getElementById('fDevice').value;
+  if(!did){alert('Please select a device first.');return;}
+  _editTagId=null;
+  document.getElementById('regModalTitle').textContent='Add Register';
+  document.getElementById('rSaveBtn').textContent='Add Register';
+  ['rAddr','rTag','rUnit'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('rMult').value='1';
+  document.getElementById('rDtype').value='Float32';
+  document.getElementById('rRegType').value='holding';
+  document.getElementById('rWriteFc').value='';
+  document.getElementById('rAccess').value='read';
+  document.getElementById('rCond').value='above';
+  document.getElementById('rTarget').value='';
+  document.getElementById('rAlarmLabel').value='';
+  ['rWMin','rWMax','rWStep'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('regModal').classList.remove('hidden');
+}
+async function openEditReg(id){
+  const did=document.getElementById('fDevice').value;
+  const allTags=await fetch(`/api/tags?_=${Date.now()}`,{cache:'no-store'}).then(r=>r.json()).catch(()=>[]);
+  const t=allTags.find(x=>parseInt(x.id)===parseInt(id)); if(!t)return;
+  _editTagId=t.id;
+  document.getElementById('regModalTitle').textContent='Edit Register — '+t.name;
+  document.getElementById('rSaveBtn').textContent='Save Changes';
+  document.getElementById('rAddr').value=t.register||'';
+  document.getElementById('rTag').value=t.name||'';
+  // Add data_type option if not present
+  const dt=document.getElementById('rDtype');
+  const dv=t.data_type||'Float';
+  if(![...dt.options].some(o=>o.value===dv)) dt.add(new Option(dv,dv));
+  dt.value=dv;
+  document.getElementById('rMult').value=t.multiplier||1;
+  document.getElementById('rUnit').value=t.unit||'';
+  document.getElementById('rRegType').value=(t.reg_type||'holding');
+  document.getElementById('rWriteFc').value=(t.write_fc||'');
+  document.getElementById('rAccess').value=(String(t.access||'read')==='readwrite'?'readwrite':'read');
+  document.getElementById('rCond').value=(String(t.target_cond||'above').startsWith('bel')?'below':'above');
+  const _tv=String(t.target==null?'':t.target).trim();
+  document.getElementById('rTarget').value=(_tv.toLowerCase()==='nan'?'':_tv);
+  document.getElementById('rAlarmLabel').value=(t.alarm_label||'');
+  const _rv=v=>{const x=String(v==null?'':v).trim();return (x.toLowerCase()==='nan')?'':x;};
+  document.getElementById('rWMin').value=_rv(t.write_min);
+  document.getElementById('rWMax').value=_rv(t.write_max);
+  document.getElementById('rWStep').value=_rv(t.write_step);
+  document.getElementById('regModal').classList.remove('hidden');
+}
+function closeRegModal(){document.getElementById('regModal').classList.add('hidden');}
+async function saveReg(){
+  const did=document.getElementById('fDevice').value;
+  const payload={
+    device_id: did,
+    register:  document.getElementById('rAddr').value,
+    name:      document.getElementById('rTag').value.trim(),
+    data_type: document.getElementById('rDtype').value,
+    reg_type:  document.getElementById('rRegType').value,
+    write_fc:  document.getElementById('rWriteFc').value,
+    multiplier:document.getElementById('rMult').value||1,
+    unit:      document.getElementById('rUnit').value.trim(),
+    access:    document.getElementById('rAccess').value,
+    target:    document.getElementById('rTarget').value.trim(),
+    target_cond: document.getElementById('rCond').value,
+    alarm_label: document.getElementById('rAlarmLabel').value.trim(),
+    write_min:  document.getElementById('rWMin').value.trim(),
+    write_max:  document.getElementById('rWMax').value.trim(),
+    write_step: document.getElementById('rWStep').value.trim(),
+  };
+  if(!payload.name||!payload.register){alert('Register address and tag name are required.');return;}
+  if(_editTagId){
+    await fetch(`/api/tags/${_editTagId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  } else {
+    await fetch('/api/tags',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  }
+  closeRegModal();loadTags();
+}
+async function delTag(id,name){
+  if(!confirm(`Delete register "${name}"?`))return;
+  await fetch(`/api/tags/${id}`,{method:'DELETE'});
+  loadTags();
+}
+
+/* ══ Template Library ══ */
+function toggleTmpls(){
+  _tmplsVisible=!_tmplsVisible;
+  document.getElementById('tmplSection').classList.toggle('hidden',!_tmplsVisible);
+  document.getElementById('tmplToggleIcon').textContent=_tmplsVisible?'▼ Collapse':'▶ Expand';
+}
+
+function renderTmplCards(){
+  const grid=document.getElementById('tmplCards');
+  if(!ALL_TMPLS.length){
+    grid.innerHTML='<p class="text-slate-400 text-sm col-span-full">No templates yet.</p>';
+    return;
+  }
+  grid.innerHTML=ALL_TMPLS.map(t=>`
+    <div class="tmpl-card">
+      <div class="flex items-start justify-between mb-1">
+        <div class="tc-name">${t.name}</div>
+      </div>
+      <div class="tc-model">${t.make||''} ${t.model||''}</div>
+      <div class="tc-desc">${t.description||''}</div>
+      <div class="flex gap-2">
+        <button onclick="openTRegs(${t.id},'${esc(t.name)}','${esc((t.make||'')+' '+(t.model||''))}')"
+                class="tc-btn flex-1">
+          View Registers
+        </button>
+        ${_canEdit?`
+        <button onclick="copyTmpl(${t.id},'${esc(t.name)}')" class="tc-btn tc-copy">Copy</button>
+        <button onclick="openEditTmpl(${t.id})" class="tc-btn tc-edit">Edit</button>
+        <button onclick="delTmpl(${t.id},'${esc(t.name)}')" class="tc-btn tc-del">Del</button>
+        `:''}
+      </div>
+    </div>`).join('');
+}
+
+/* Template CRUD */
+function openNewTmpl(){
+  _editTmplId=null;
+  document.getElementById('tmplModalTitle').textContent='New Template';
+  ['tName','tMake','tModel','tDesc'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('tmplModal').classList.remove('hidden');
+}
+async function openEditTmpl(id){
+  _editTmplId=id;
+  const t=ALL_TMPLS.find(x=>x.id==id);if(!t)return;
+  document.getElementById('tmplModalTitle').textContent='Edit Template';
+  document.getElementById('tName').value=t.name||'';
+  document.getElementById('tMake').value=t.make||'';
+  document.getElementById('tModel').value=t.model||'';
+  document.getElementById('tDesc').value=t.description||'';
+  document.getElementById('tmplModal').classList.remove('hidden');
+}
+function closeTmplModal(){document.getElementById('tmplModal').classList.add('hidden');}
+async function saveTmpl(){
+  const p={name:document.getElementById('tName').value.trim(),
+            make:document.getElementById('tMake').value.trim(),
+            model:document.getElementById('tModel').value.trim(),
+            description:document.getElementById('tDesc').value.trim()};
+  if(!p.name){alert('Template name required.');return;}
+  if(_editTmplId){
+    await fetch(`/api/templates/${_editTmplId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+  } else {
+    await fetch('/api/templates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+  }
+  closeTmplModal();
+  ALL_TMPLS=await fetch('/api/templates').then(r=>r.json()).catch(()=>[]);
+  // Refresh template dropdown
+  const ft=document.getElementById('fTemplate');
+  ft.innerHTML='<option value="">-- Select template --</option>'
+    +ALL_TMPLS.map(t=>`<option value="${t.id}">${t.name}${t.make?' — '+t.make:''}${t.model?' '+t.model:''}</option>`).join('');
+  document.getElementById('tmplCount').textContent=`(${ALL_TMPLS.length} templates)`;
+  renderTmplCards();
+}
+async function delTmpl(id,name){
+  if(!confirm(`Delete template "${name}"?`))return;
+  await fetch(`/api/templates/${id}`,{method:'DELETE'});
+  ALL_TMPLS=await fetch('/api/templates').then(r=>r.json()).catch(()=>[]);
+  renderTmplCards();
+}
+async function copyTmpl(id,name){
+  const newName=prompt(`Copy "${name}" — enter a name for the new template:`, name+' (copy)');
+  if(!newName||!newName.trim())return;
+  const r=await fetch(`/api/templates/${id}/copy`,{method:'POST',
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({name:newName.trim()})});
+  if(r.ok){
+    ALL_TMPLS=await fetch('/api/templates').then(r=>r.json()).catch(()=>[]);
+    renderTmplCards();
+    typeof toast!=='undefined'&&toast(`Template copied as "${newName.trim()}"`,'success');
+  } else { alert('Error copying template'); }
+}
+
+/* Template registers */
+async function openTRegs(tid,name,sub){
+  _openTmplId=tid;
+  document.getElementById('tRegsTitle').textContent=name;
+  document.getElementById('tRegsSub').textContent=sub.trim();
+  document.getElementById('tmplRegsModal').classList.remove('hidden');
+  loadTRegs();
+}
+function closeTRegsModal(){document.getElementById('tmplRegsModal').classList.add('hidden');}
+async function loadTRegs(){
+  const regs=await fetch(`/api/template/${_openTmplId}/registers?_=${Date.now()}`,
+                         {cache:'no-store'}).then(r=>r.json()).catch(()=>[]);
+  document.getElementById('tRegCount').textContent=`${regs.length} register(s) in template`;
+  const tb=document.getElementById('tRegRows');
+  if(!regs.length){tb.innerHTML='<tr><td colspan="6" class="empty">No registers in this template.</td></tr>';return;}
+  tb.innerHTML=regs.map(r=>`<tr>
+    <td class="mono text-amber-300">${r.register}</td>
+    <td><span class="badge badge-role">${r.tag_name}</span></td>
+    <td class="text-slate-300 text-xs">${dtl(r.data_type)}</td>
+    <td class="mono text-slate-300">${r.multiplier||1}</td>
+    <td class="text-slate-400">${r.unit||'—'}</td>
+    ${_canEdit?`<td style="text-align:right">
+      <button onclick='openEditTReg(${JSON.stringify(r).replace(/'/g,"&#39;")})' class="btn btn-sm btn-ghost mr-1">Edit</button>
+      <button onclick="delTReg(${r.id},'${esc(r.tag_name)}')" class="btn btn-sm btn-danger">Del</button>
+    </td>`:'<td></td>'}
+  </tr>`).join('');
+}
+async function delTReg(id,name){
+  if(!confirm(`Remove "${name}" from template?`))return;
+  await fetch(`/api/template-register/${id}`,{method:'DELETE'});
+  loadTRegs();
+}
+function openAddTReg(){
+  _editTRegId=null;
+  document.querySelector('#tRegAddModal h3').textContent='Add Register to Template';
+  ['trAddr','trTag','trUnit'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('trMult').value='1';
+  document.getElementById('trDtype').value='Float32';
+  document.getElementById('trRegType').value='holding';
+  document.getElementById('tRegAddModal').classList.remove('hidden');
+}
+function openEditTReg(r){
+  if(typeof r==='string') r=JSON.parse(r);
+  _editTRegId=r.id;
+  document.querySelector('#tRegAddModal h3').textContent='Edit Register — '+r.tag_name;
+  document.getElementById('trAddr').value=r.register||'';
+  document.getElementById('trTag').value=r.tag_name||'';
+  document.getElementById('trDtype').value=r.data_type||'Float32';
+  document.getElementById('trRegType').value=(r.reg_type||'holding');
+  document.getElementById('trMult').value=r.multiplier||1;
+  document.getElementById('trUnit').value=r.unit||'';
+  document.getElementById('tRegAddModal').classList.remove('hidden');
+}
+function closeTRegAdd(){document.getElementById('tRegAddModal').classList.add('hidden');}
+async function saveTReg(){
+  const p={register:parseInt(document.getElementById('trAddr').value)||0,
+            tag_name:document.getElementById('trTag').value.trim(),
+            data_type:document.getElementById('trDtype').value,
+            reg_type:document.getElementById('trRegType').value,
+            multiplier:parseFloat(document.getElementById('trMult').value)||1,
+            unit:document.getElementById('trUnit').value.trim()};
+  if(!p.tag_name||!p.register){alert('Register and tag name required.');return;}
+  if(_editTRegId){
+    await fetch(`/api/template-register/${_editTRegId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+  } else {
+    await fetch(`/api/template/${_openTmplId}/registers`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+  }
+  closeTRegAdd();loadTRegs();
+}
+</script>
+{% endblock %}

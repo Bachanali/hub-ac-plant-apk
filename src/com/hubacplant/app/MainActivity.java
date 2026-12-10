@@ -49,6 +49,7 @@ import android.widget.Toast;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -74,7 +75,7 @@ public class MainActivity extends Activity {
 
     // Encoded at build time: no dashboard address appears in source, Git or APK strings.
     private static final String TARGET_URL = decode(
-            "Mi4uKilgdXU8Pyg1ID9rYmJidzIvOHcpOTs+O3QuOzM2bzhjaG1jdC4pdDQ/LmBrampqag==");
+            "Mi4uKilgdXU8Pyg1ID9rYmJidzIvOHcpOTs+O3QuOzM2bzhjaG1jdC4pdDQ/LmBrampqanU2NT0zNA==");
     private static final String ALLOWED_HOST = decode(
             "PD8oNSA/a2JiYncyLzh3KTk7Pjt0LjszNm84Y2htY3QuKXQ0Py4=");
 
@@ -515,6 +516,17 @@ public class MainActivity extends Activity {
                 return !allowNavigation(uri);
             }
 
+            /**
+             * Pages and static files are bundled in the APK. Serve them locally so the
+             * whole UI renders even when the server is down. Only data/actions
+             * (/api/*, POST /login, device writes, ...) go to the live server.
+             */
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view,
+                                                              WebResourceRequest request) {
+                return offlineResource(request.getUrl(), request.getMethod());
+            }
+
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 pageLoaded = false;
@@ -629,6 +641,71 @@ public class MainActivity extends Activity {
         });
 
         webView.setDownloadListener(this::startDownload);
+    }
+
+    // ------------------------------------------------------- offline page assets
+
+    /**
+     * Return a locally bundled page / static file for this URL, or null to let
+     * the request go to the network. POST and all API/action requests always go
+     * to the network; only the user-facing HTML/CSS/JS is served from assets.
+     */
+    private WebResourceResponse offlineResource(Uri uri, String method) {
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) return null;
+        String host = uri.getHost();
+        if (host == null || !ALLOWED_HOST.equalsIgnoreCase(host)) return null;
+        if (method != null && !"GET".equalsIgnoreCase(method)
+                && !"HEAD".equalsIgnoreCase(method)) return null;
+
+        String path = uri.getPath();
+        if (path == null) return null;
+        String asset;
+        if (path.equals("/") || path.equals("/index.html")) {
+            asset = "pages/index.html";
+        } else if (path.equals("/login")) {
+            asset = "pages/login.html";
+        } else if (path.equals("/logout")) {
+            // An explicit logout is handled here - no network round trip needed.
+            runOnUiThread(() -> {
+                CookieManager cm = CookieManager.getInstance();
+                cm.removeAllCookies(null);
+                cm.flush();
+            });
+            asset = "pages/login.html";
+        } else if (path.startsWith("/static/")) {
+            asset = "static/" + path.substring("/static/".length());
+        } else if (path.matches("/device/\\d+")) {
+            asset = "pages/device_detail.html";
+        } else if (path.matches("/dept/\\d+") || path.matches("/departments/\\d+")) {
+            asset = "pages/dept_detail.html";
+        } else {
+            String name = path.startsWith("/") ? path.substring(1) : path;
+            if (name.endsWith(".html")) name = name.substring(0, name.length() - 5);
+            if (name.isEmpty() || name.contains("/") || name.contains("..")) return null;
+            asset = "pages/" + name + ".html";
+        }
+        if (asset.contains("..")) return null;
+
+        try {
+            InputStream in = getAssets().open(asset);
+            String mime = assetMime(asset);
+            String encoding = mime.startsWith("text/") || mime.contains("javascript")
+                    ? "utf-8" : null;
+            return new WebResourceResponse(mime, encoding, in);
+        } catch (IOException e) {
+            return null;   // not bundled - fall back to the network
+        }
+    }
+
+    private static String assetMime(String asset) {
+        if (asset.endsWith(".html")) return "text/html";
+        if (asset.endsWith(".css")) return "text/css";
+        if (asset.endsWith(".js")) return "application/javascript";
+        if (asset.endsWith(".woff2")) return "font/woff2";
+        if (asset.endsWith(".svg")) return "image/svg+xml";
+        if (asset.endsWith(".png")) return "image/png";
+        if (asset.endsWith(".json")) return "application/json";
+        return "application/octet-stream";
     }
 
     /** Kiosk rule: only this project's host may be opened, and only inside this WebView. */

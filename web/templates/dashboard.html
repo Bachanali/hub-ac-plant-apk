@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}HMI Diagram · VFD Monitoring{% endblock %}
+{% block crumb %}HMI Single-Line Diagram{% endblock %}
+{% block heading %}HMI Diagram{% endblock %}
+
+{% block content %}
+<div id="sldRoot" class="space-y-3">
+
+  <!-- Toolbar (admin only) -->
+  {% if current_user.role == 'Admin' %}
+  <div class="panel rounded-lg p-2 flex flex-wrap gap-2 items-center" id="sldToolbar" data-alarm-bar>
+    <span class="text-white font-semibold text-sm px-2">Diagram Builder</span>
+    <div class="h-5 w-px bg-slate-700"></div>
+    <button onclick="sldAddNode('meter')"  class="btn btn-secondary text-xs px-3 py-1.5">+ Drive</button>
+    <button onclick="sldAddNode('breaker')" class="btn btn-secondary text-xs px-3 py-1.5">+ Breaker</button>
+    <button onclick="sldAddNode('source')" class="btn btn-secondary text-xs px-3 py-1.5">+ Source/Gen</button>
+    <button onclick="sldAddNode('symbol')" class="btn btn-secondary text-xs px-3 py-1.5">+ Symbol</button>
+    <button onclick="sldAddNode('kpi')" class="btn btn-secondary text-xs px-3 py-1.5">+ Value Tile</button>
+    <button onclick="sldAddNode('lamp')" class="btn btn-secondary text-xs px-3 py-1.5">+ Status Lamp</button>
+    <button onclick="sldAddNode('formula')" class="btn btn-secondary text-xs px-3 py-1.5">+ Formula</button>
+    <button onclick="sldAddImage()" class="btn btn-secondary text-xs px-3 py-1.5">+ Symbol Library</button>
+    <button onclick="sldAddNode('label')" class="btn btn-secondary text-xs px-3 py-1.5">+ Text</button>
+    <button onclick="sldAddNode('busbar')" class="btn btn-secondary text-xs px-3 py-1.5">+ Bus Bar</button>
+    <button onclick="sldAddNode('shape')" class="btn btn-secondary text-xs px-3 py-1.5">+ Shape</button>
+    <button onclick="sldAddNode('connector')" class="btn btn-secondary text-xs px-3 py-1.5">+ Line</button>
+    <button onclick="sldAddNode('wire')" class="btn btn-secondary text-xs px-3 py-1.5">+ Wire (live flow)</button>
+    <button onclick="sldAddNode('summary')" class="btn btn-secondary text-xs px-3 py-1.5">+ Summary</button>
+    <button onclick="sldAddNode('gauge')" class="btn btn-secondary text-xs px-3 py-1.5">+ Gauge</button>
+    <button onclick="sldAddNode('bar')" class="btn btn-secondary text-xs px-3 py-1.5">+ Realtime Bar</button>
+    <button onclick="sldAddNode('donut')" class="btn btn-secondary text-xs px-3 py-1.5">+ Realtime Donut</button>
+    <button onclick="sldAddNode('trend')" class="btn btn-secondary text-xs px-3 py-1.5">+ Realtime Line</button>
+    <button onclick="sldAddNode('input')" class="btn btn-secondary text-xs px-3 py-1.5">+ Data Input</button>
+    <button onclick="sldAddNode('tank')" class="btn btn-secondary text-xs px-3 py-1.5">+ 3D Tank</button>
+    <button onclick="sldAddNode('led')" class="btn btn-secondary text-xs px-3 py-1.5">+ 3D LED</button>
+    <button onclick="sldAddNode('card3d')" class="btn btn-secondary text-xs px-3 py-1.5">+ 3D Card</button>
+    <div class="h-5 w-px bg-slate-700"></div>
+    <label class="text-xs text-slate-400 flex items-center gap-1">
+      <input type="checkbox" id="sldEditMode" onchange="sldToggleEdit()" class="accent-amber-500"> Edit Mode
+    </label>
+    <label class="text-xs text-slate-400 flex items-center gap-1" title="Snap nodes to grid">
+      <input type="checkbox" id="sldSnap" class="accent-amber-500" checked> Snap
+    </label>
+    <label class="text-xs text-slate-400 flex items-center gap-1" title="Show grid background">
+      <input type="checkbox" id="sldGrid" onchange="sldToggleGrid()" class="accent-amber-500" checked> Grid
+    </label>
+    <button onclick="sldDuplicate()" class="btn btn-secondary text-xs px-3 py-1.5" title="Duplicate selected node">⧉ Duplicate</button>
+    <button onclick="sldBringFront()" class="btn btn-secondary text-xs px-3 py-1.5" title="Bring selected item to front">⬆ Front</button>
+    <button onclick="sldSendBack()" class="btn btn-secondary text-xs px-3 py-1.5" title="Send selected item to back">⬇ Back</button>
+    <div class="flex items-center gap-0.5" title="Align selected node to grid">
+      <button onclick="sldAlign('left')" class="btn btn-secondary text-xs px-2 py-1.5" title="Snap left">⇤</button>
+      <button onclick="sldAlign('top')" class="btn btn-secondary text-xs px-2 py-1.5" title="Snap top">⇧</button>
+      <button onclick="sldAlign('center')" class="btn btn-secondary text-xs px-2 py-1.5" title="Center horizontally">⇔</button>
+    </div>
+    <button onclick="sldClearAll()" class="btn btn-secondary text-xs px-3 py-1.5" title="Remove all nodes">🗑 Clear</button>
+    <div class="ml-auto flex gap-2 items-center">
+      <label class="text-xs text-slate-400 flex items-center gap-1" title="Dashboard background color">
+        BG <input type="color" id="sldBgColor" value="#0a0e1a" onchange="sldSetBg(this.value)" style="width:32px;height:28px;border:none;background:none;cursor:pointer">
+      </label>
+      <label class="text-xs text-slate-400 flex items-center gap-1" title="Fixed page size in pixels (blank = auto-fit)">
+        Page
+        <input type="number" id="sldPageW" placeholder="W" min="100" max="6000" style="width:54px;height:28px" class="inp text-xs px-1">
+        <span class="text-slate-600">×</span>
+        <input type="number" id="sldPageH" placeholder="H" min="100" max="6000" style="width:54px;height:28px" class="inp text-xs px-1">
+        <button onclick="sldSetPageSize()" class="btn btn-secondary text-xs px-2 py-1">Set</button>
+      </label>
+      <input id="sldTitle" class="inp text-xs px-2 py-1.5" style="max-width:200px" placeholder="Diagram title" oninput="SLD.title=this.value">
+      <button onclick="sldSave()" class="btn btn-amber text-xs px-4 py-1.5">💾 Save Layout</button>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Dashboard page tabs — users see their assigned pages; admin manages -->
+  <div id="sldPageTabs" class="flex items-center flex-wrap gap-1 px-1 mb-1" data-alarm-bar></div>
+
+  <!-- View controls (zoom / fit) — visible to ALL users -->
+  <div class="flex items-center justify-end gap-1 text-xs text-slate-400 px-1">
+    <span class="text-slate-500 mr-1">View:</span>
+    <button onclick="sldZoom(-0.1)" class="btn btn-secondary px-2 py-1.5" title="Zoom out">−</button>
+    <span id="sldZoomLbl" style="min-width:60px;text-align:center">Fit</span>
+    <button onclick="sldZoom(0.1)" class="btn btn-secondary px-2 py-1.5" title="Zoom in">+</button>
+    <button onclick="sldFitScreen()" class="btn btn-secondary px-2 py-1.5" title="Fit whole diagram to screen">⛶ Fit</button>
+  </div>
+  <div class="text-slate-500 text-xs px-1" id="sldHint" style="display:none">
+    Edit Mode ON — drag nodes to move. Click a node to edit its properties. Click empty canvas to deselect.
+  </div>
+
+  <!-- Canvas -->
+  <div id="sldCanvas" class="relative rounded-xl overflow-hidden"
+       style="background:#0a0e1a;border:1px solid #1e293b;height:calc(100vh - 200px);min-height:480px;width:100%">
+    <!-- inner wrapper (#sldInner) + nodes injected here -->
+    <div id="sldEmpty" class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+      <div class="text-4xl mb-2">⚡</div>
+      <div class="text-slate-400 text-sm">No diagram yet</div>
+      {% if current_user.role == 'Admin' %}
+      <div class="text-slate-600 text-xs mt-1">Turn on Edit Mode and add drive tiles to build your single-line diagram.</div>
+      {% else %}
+      <div class="text-slate-600 text-xs mt-1">An administrator hasn't configured the diagram yet.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Node property editor (admin) -->
+{% if current_user.role == 'Admin' %}
+<div id="sldNodeEditor" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-5 w-full max-w-md mx-4">
+    <h3 class="text-white font-bold text-lg mb-4">Edit Node</h3>
+    <div class="space-y-3" id="sldEditorFields"></div>
+    <div class="flex justify-between mt-4">
+      <button onclick="sldDeleteNode()" class="btn btn-danger px-4 py-2 text-sm">Delete</button>
+      <div class="flex gap-2">
+        <button onclick="sldCloseEditor()" class="btn btn-ghost px-4 py-2 text-sm">Cancel</button>
+        <button onclick="sldApplyEditor()" class="btn btn-amber px-4 py-2 text-sm">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+const IS_ADMIN = {{ 'true' if current_user.role == 'Admin' else 'false' }};
+// Any logged-in user may operate dashboard controls; the server restricts
+// non-admins to tags placed on a dashboard assigned to them.
+const CAN_WRITE = true;
+</script>
+<script src="/static/js/sld.js?v={{ asset_v('js/sld.js') }}"></script>
+<script>sldInit();</script>
+{% endblock %}

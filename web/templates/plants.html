@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Plants · VFD Monitoring{% endblock %}
+{% block crumb %}Administration{% endblock %}
+{% block heading %}Plants{% endblock %}
+
+{% block content %}
+{% if user.role != 'Admin' %}
+<div class="panel panel-pad empty">
+  <p>Access restricted. Only <span class="badge badge-role">Admin</span> users can manage plants.</p>
+</div>
+{% else %}
+<div class="panel" style="margin-bottom:20px">
+  <div class="panel-h" data-alarm-bar>
+    <div>
+      <h2>🏭 Plant Hierarchy</h2>
+      <div class="sub">Plant → Department → Drive. Assigning a plant to a user grants every department and drive inside it.</div>
+    </div>
+    <button class="btn btn-amber" id="addPlantBtn">+ Add plant</button>
+  </div>
+  <div class="panel-pad">
+    <div id="plantCards" data-skeleton="card:3" class="grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))"></div>
+    <div id="plantEmpty" class="empty" style="display:none">No plants yet. Create one, then put your departments inside it.</div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-h">
+    <div>
+      <h2>🏢 Unassigned departments</h2>
+      <div class="sub">Departments that don't belong to any plant yet — tick them below to move them into a plant</div>
+    </div>
+  </div>
+  <div class="panel-pad">
+    <div id="looseDepts" class="flex gap-2 flex-wrap"></div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if user.role == 'Admin' %}
+<script src="{{ url_for('static', filename='js/plants.js') }}?v={{ asset_v('js/plants.js') }}"></script>
+{% endif %}
+{% endblock %}

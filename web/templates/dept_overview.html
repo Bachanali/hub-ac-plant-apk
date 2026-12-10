@@ -1,0 +1,337 @@
+{% extends "base.html" %}
+{% block title %}Departments — VFD Monitoring{% endblock %}
+{% block crumb %}Department overview{% endblock %}
+{% block heading %}Departments{% endblock %}
+
+{% block content %}
+<div class="space-y-4">
+
+  <!-- Plant overview: the one band an operator reads first -->
+  <div class="plant-hero">
+    <div class="ph-left">
+      <div class="ph-eyebrow">Plant Overview <span id="phDate" class="ph-date"></span></div>
+      <div class="ph-readouts">
+        <div class="ph-read">
+          <div class="ph-val" style="color:#4ade80"><span id="tKw">0.0</span><i>kW</i><b class="ph-trend" id="trendKw"></b></div>
+          <div class="ph-cap">Total Power <em id="peakKw"></em></div>
+          <svg class="ph-spark" id="sparkKw" viewBox="0 0 120 26" preserveAspectRatio="none"></svg>
+        </div>
+        <div class="ph-divide"></div>
+        <div class="ph-read">
+          <div class="ph-val" style="color:#38bdf8"><span id="tAmp">0.0</span><i>A</i><b class="ph-trend" id="trendAmp"></b></div>
+          <div class="ph-cap">Total Current <em id="peakAmp"></em></div>
+          <svg class="ph-spark" id="sparkAmp" viewBox="0 0 120 26" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="ph-right">
+      <div class="ph-topline">
+        <span class="ph-eyebrow">Drive Availability</span>
+        <span class="ph-avail"><span id="availPct">—</span><i>%</i>
+          <em>running now</em></span>
+        <span class="ph-clock"><span class="dot live"></span><span id="phClock">--:--:--</span></span>
+      </div>
+      <div class="ph-bar" id="availBar">
+        <span class="seg run"    style="width:0%"></span>
+        <span class="seg stop"   style="width:0%"></span>
+        <span class="seg fault"  style="width:0%"></span>
+        <span class="seg off"    style="width:0%"></span>
+      </div>
+      <div class="ph-legend">
+        <button class="ph-stat" onclick="location.href='/vfd_monitor'"
+                title="Show every drive">
+          <span class="k">Drives</span><span class="v" id="tDrives">0</span></button>
+        <button class="ph-stat run" onclick="location.href='/vfd_monitor?state=run'"
+                title="Show only running drives">
+          <span class="k">Running</span><span class="v" id="tRun">0</span></button>
+        <button class="ph-stat stop" onclick="location.href='/vfd_monitor?state=stop'"
+                title="Show only stopped drives">
+          <span class="k">Stopped</span><span class="v" id="tStop">0</span></button>
+        <button class="ph-stat fault" onclick="location.href='/vfd_monitor?state=fault'"
+                title="Show only faulted drives">
+          <span class="k">Faulted</span><span class="v" id="tFault">0</span></button>
+        <button class="ph-stat off" onclick="location.href='/vfd_monitor?state=offline'"
+                title="Show only offline drives">
+          <span class="k">Offline</span><span class="v" id="tOff">0</span></button>
+        <button class="ph-stat" onclick="document.getElementById('deptGrid').scrollIntoView({behavior:'smooth'})"
+                title="Jump to the department cards">
+          <span class="k">Departments</span><span class="v" id="tDepts">0</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active faults card removed: the alarm popup already reports every
+       fault, and its time now matches the department / drive cards. -->
+
+  <!-- Plant selector: narrows the whole page (hero, faults, cards) to one plant -->
+  <div id="plantBar" class="plant-bar" style="display:none" data-alarm-bar>
+    <span class="pb-label">🏭 Plant</span>
+    <div class="pb-chips" id="pbChips"></div>
+  </div>
+
+  <div class="sect-head">
+    <h2>Departments</h2>
+    <span class="sect-sub" id="sectSub">—</span>
+    <span class="sect-extra">
+      <label id="arrangeWrap" class="hidden flex items-center gap-1.5 text-xs cursor-pointer"
+             style="color:var(--txt-dim)">
+        <input type="checkbox" id="arrangeDepts" class="accent-amber-500"
+               onchange="setDeptArrange(this.checked)">
+        Arrange order (drag cards)
+      </label>
+      <button id="saveOrderBtn" onclick="saveDeptOrder()"
+              class="btn btn-amber text-xs px-3 py-1.5 hidden">Save order</button>
+      <span class="text-xs text-slate-500 flex items-center gap-1">
+        <span class="dot live"></span> Live · updates every 1s
+      </span>
+    </span>
+  </div>
+
+  <div id="deptGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4" style="grid-auto-rows:1fr"></div>
+
+  <div id="deptEmpty" class="panel rounded-xl p-10 text-center" style="display:none">
+    <div class="text-5xl mb-3">🏭</div>
+    <div class="text-lg font-semibold mb-1" style="color:var(--txt)">No departments yet</div>
+    <div class="text-slate-400 text-sm max-w-xl mx-auto">
+      Add drives under <b>Drives</b> and give each one a department — they'll be
+      grouped here automatically.
+    </div>
+  </div>
+</div>
+
+<style>
+  .ph-trend{font-size:.62rem;font-weight:800;margin-left:7px;letter-spacing:.02em;
+    padding:2px 6px;border-radius:999px;vertical-align:middle}
+  .ph-trend.up{color:#4ade80;background:rgba(74,222,128,.14)}
+  .ph-trend.down{color:#fca5a5;background:rgba(252,165,165,.14)}
+  .ph-trend.flat{color:#9fb3c8;background:rgba(159,179,200,.12)}
+
+  /* plant filter chips — same visual language as the pills used elsewhere */
+  .plant-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:8px 14px;border:1px solid var(--line,#1c1c22);border-radius:12px;
+    background:rgba(255,255,255,.03)}
+  .pb-label{font-size:.7rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--txt-dim,#94a3b8)}
+  .pb-chips{display:flex;gap:8px;flex-wrap:wrap}
+  .pb-chip{font-size:.8rem;font-weight:600;padding:5px 13px;border-radius:999px;
+    border:1px solid var(--line,#26262e);background:rgba(255,255,255,.04);
+    color:var(--txt-dim,#cbd5e1);cursor:pointer;transition:.15s}
+  .pb-chip:hover{border-color:#f59e0b;color:#f59e0b}
+  .pb-chip.on{background:linear-gradient(135deg,#f59e0b,#b45309);border-color:#f59e0b;
+    color:#111;box-shadow:0 4px 14px rgba(245,158,11,.28)}
+
+  /* card sparkline gets a quiet caption so it reads as a trend, not a stray line */
+  .dc-trend{display:flex;align-items:center;gap:8px;padding:0 20px 2px}
+  .dc-trend .dt-l{font-size:.53rem;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--txt-muted);font-weight:800;flex:none}
+  .dc-trend .dc-spark{flex:1 1 auto;margin-top:0}
+
+  .ph-avail{display:inline-flex;align-items:baseline;gap:4px;margin-left:14px;
+    font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.5rem;
+    color:#4ade80;line-height:1;font-variant-numeric:tabular-nums}
+  .ph-avail i{font-style:normal;font-size:.7rem;color:#9fb3c8;font-weight:800}
+  .ph-avail em{font-style:normal;font-size:.53rem;letter-spacing:.14em;
+    text-transform:uppercase;color:#8ea0b6;font-weight:800;margin-left:6px}
+  .ph-cap em{font-style:normal;color:#8ea0b6;font-weight:700;
+    letter-spacing:.06em;margin-left:6px;text-transform:none}
+
+  .sect-head{display:flex;align-items:baseline;gap:12px;padding:2px 2px 0}
+  .sect-head h2{font-size:.95rem;font-weight:800;color:var(--txt);
+    letter-spacing:-.01em;margin:0}
+  .sect-head .sect-sub{font-size:.72rem;color:var(--txt-muted);font-weight:600}
+  .sect-head::after{content:'';flex:1;height:1px;background:var(--line);
+    margin-left:4px;align-self:center}
+  /* extras sit at the far right, after the divider rule */
+  .sect-head .sect-extra{order:10;display:flex;align-items:center;gap:10px;margin-left:4px}
+
+  /* share-of-plant bar + rank badge on each card */
+  .dc-rank{font-size:.52rem;font-weight:800;letter-spacing:.1em;color:#b45309;
+    background:#fef3c7;border:1px solid #fcd34d;border-radius:999px;
+    padding:3px 7px;margin-left:8px;flex:none}
+  .dc-share{font-size:.58rem;color:var(--txt-muted);font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;margin-top:5px}
+  .dc-spark{width:100%;height:24px;display:block;margin-top:6px}
+
+  /* ── Plant overview band ───────────────────────────────────── */
+  .plant-hero{
+    display:grid;grid-template-columns:minmax(300px,.85fr) 1.15fr;gap:0;
+    background:linear-gradient(135deg,#1e293b,#0f172a 58%,#131c2b);
+    border:1px solid #0b1220;border-radius:16px;overflow:hidden;
+    box-shadow:0 12px 30px rgba(15,23,42,.22);
+  }
+  /* (top-row wrapper removed — the Plant Overview band is full width) */
+  @media (max-width:900px){.plant-hero{grid-template-columns:1fr}}
+  .ph-left{padding:18px 22px;border-right:1px solid rgba(255,255,255,.08)}
+  .ph-right{padding:18px 22px;display:flex;flex-direction:column;gap:11px}
+  .ph-eyebrow{font-size:.58rem;font-weight:800;letter-spacing:.22em;
+    text-transform:uppercase;color:#cbd5e1}
+  .ph-date{font-size:.58rem;letter-spacing:.06em;color:#7f8da0;font-weight:700;
+    text-transform:none;margin-left:8px;font-family:'JetBrains Mono',monospace}
+
+  .ph-readouts{display:flex;align-items:flex-end;gap:20px;margin-top:12px}
+  .ph-read{flex:1 1 0;min-width:0}
+  .ph-divide{width:1px;align-self:stretch;background:rgba(255,255,255,.08)}
+  .ph-val{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:2.3rem;
+    line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .ph-val i{font-style:normal;font-size:.75rem;color:#cbd5e1;font-weight:800;margin-left:5px}
+  .ph-cap{font-size:.6rem;color:#b9c7d8;text-transform:uppercase;
+    letter-spacing:.12em;font-weight:800;margin-top:7px}
+  .ph-spark{width:100%;height:26px;margin-top:6px;display:block}
+
+  .ph-topline{display:flex;align-items:center;gap:10px}
+  .ph-clock{margin-left:auto;display:inline-flex;align-items:center;gap:6px;
+    font-family:'JetBrains Mono',monospace;font-size:.78rem;color:#f1f5f9;font-weight:800}
+
+  /* availability bar — one glance at how the plant is running */
+  .ph-bar{display:flex;height:16px;border-radius:8px;overflow:hidden;
+    background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09)}
+  .ph-bar .seg{display:block;transition:width .5s cubic-bezier(.4,0,.2,1)}
+  .ph-bar .seg.run  {background:linear-gradient(180deg,#34d399,#0e9f6e)}
+  .ph-bar .seg.stop {background:linear-gradient(180deg,#94a3b8,#64748b)}
+  .ph-bar .seg.fault{background:linear-gradient(180deg,#fb7185,#e02424)}
+  .ph-bar .seg.off  {background:linear-gradient(180deg,#57647a,#3f4a5c)}
+
+  .ph-legend{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:auto}
+  @media (max-width:1100px){.ph-legend{grid-template-columns:repeat(3,1fr)}}
+  .ph-stat{
+    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.17);
+    border-radius:10px;padding:8px 10px;text-align:left;cursor:pointer;
+    display:flex;flex-direction:column;gap:3px;transition:background .15s ease,border-color .15s ease;
+  }
+  .ph-stat:hover{background:rgba(255,255,255,.17);border-color:rgba(255,255,255,.34);transform:translateY(-1px)}
+  .ph-stat .k{font-size:.56rem;letter-spacing:.12em;text-transform:uppercase;
+    color:#c3d0e0;font-weight:800}
+  .ph-stat .v{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.3rem;
+    color:#ffffff;line-height:1;font-variant-numeric:tabular-nums}
+  .ph-stat.run   .v{color:#4ade80}
+  .ph-stat.fault .v{color:#fca5a5}
+  .ph-stat.stop  .v{color:#e2e8f0}
+  .ph-stat.off   .v{color:#c3d0e0}
+
+  /* (active-fault strip styles removed with the card) */
+  @media (prefers-reduced-motion: reduce){
+    .ph-bar .seg{transition:none}
+  }
+
+  /* ── Department card ───────────────────────────────────────── */
+  .dept-card{
+    position:relative;overflow:hidden;background:#fff;
+    display:flex;flex-direction:column;height:100%;
+    border:1px solid var(--line);border-radius:16px;cursor:pointer;
+    box-shadow:0 1px 2px rgba(15,23,42,.05), 0 10px 26px rgba(15,23,42,.07);
+    transition:box-shadow .2s cubic-bezier(.4,0,.2,1),
+               transform .2s cubic-bezier(.4,0,.2,1), border-color .2s ease;
+    animation:cardIn .34s cubic-bezier(.4,0,.2,1) both;
+  }
+  .dept-card:hover{transform:translateY(-3px);
+    box-shadow:0 18px 40px rgba(15,23,42,.16);border-color:#c3cedd}
+  @keyframes cardIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .dept-card::before{content:'';position:absolute;top:0;bottom:0;left:0;width:4px;
+    background:var(--d-accent,#0e9f6e)}
+  .dept-card.has-fault{--d-accent:#e02424;border-color:#fca5a5}
+  .dept-card.all-off{--d-accent:#cbd5e1}
+
+  .dc-head{flex:none;padding:16px 18px 2px 20px;display:flex;align-items:flex-start;gap:10px}
+  /* a quiet affordance so it's clear the card opens something */
+  .dept-card::after{
+    content:'Open →';position:absolute;right:16px;bottom:12px;
+    font-size:.6rem;font-weight:800;letter-spacing:.1em;color:var(--d-accent,#0e9f6e);
+    opacity:0;transform:translateX(-4px);transition:opacity .18s ease,transform .18s ease;
+    pointer-events:none;
+  }
+  .dept-card:hover::after{opacity:.9;transform:translateX(0)}
+  #deptGrid.arranging .dept-card::after{content:'Drag to reorder';opacity:.75;color:var(--amber)}
+
+  .dc-name{font-weight:800;font-size:.95rem;color:var(--txt);letter-spacing:-.018em}
+  .dc-sub{font-size:.68rem;color:var(--txt-muted);margin-top:3px;font-weight:600;
+    letter-spacing:.02em}
+  .dc-pill{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;
+    padding:4px 11px;border-radius:999px;font-size:.57rem;font-weight:800;
+    letter-spacing:.1em;text-transform:uppercase;background:#f0fdf4;color:#047857;
+    border:1px solid #bbe8d4}
+  .dept-card.has-fault .dc-pill{background:#fef2f2;color:#b91c1c;border-color:#fecaca}
+  .dept-card.all-off .dc-pill{background:#f8fafc;color:#64748b;border-color:#e2e8f0}
+
+  /* body: donut + the two totals */
+  /* donut + the two totals sit in one even grid, each centred in its column */
+  .dc-body{flex:1 1 auto;display:grid;grid-template-columns:auto 1fr 1fr;
+    gap:20px;align-items:center;justify-items:center;padding:16px 20px}
+  .dc-donut{position:relative;width:68px;height:68px;flex:none;
+    transition:transform .22s cubic-bezier(.34,1.2,.64,1)}
+  .dept-card:hover .dc-donut{transform:scale(1.06)}
+  .dc-donut svg{width:68px;height:68px;display:block}
+  .dc-donut-txt{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;line-height:1}
+  .dc-donut-txt span{font-family:'JetBrains Mono',monospace;font-weight:800;
+    font-size:1.1rem;color:var(--txt);font-variant-numeric:tabular-nums}
+  .dc-donut-txt i{font-style:normal;font-size:.5rem;color:var(--txt-muted);
+    letter-spacing:.1em;text-transform:uppercase;margin-top:2px;font-weight:700}
+
+  .dc-metrics{display:contents}          /* metrics become grid cells of .dc-body */
+  .dc-metric{min-width:0;text-align:center}
+  .dc-mrow{display:flex;align-items:baseline;gap:3px;justify-content:center}
+  .dc-big{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.7rem;
+    line-height:1;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+  .dc-unit{font-size:.68rem;font-weight:700;color:var(--txt-muted)}
+  .dc-bar{height:4px;border-radius:99px;background:#eef2f7;margin:9px auto 6px;
+    overflow:hidden;width:100%;max-width:150px}
+  .dc-bar span{display:block;height:100%;border-radius:99px;
+    transition:width .6s cubic-bezier(.4,0,.2,1)}
+  .dc-cap{font-size:.57rem;color:var(--txt-muted);text-transform:uppercase;
+    letter-spacing:.1em;font-weight:700}
+
+  /* Fixed-height fault zone: every card reserves the same 44px, whether it has
+     faults or not, so the card / grid / page height never changes with alarms. */
+  .dc-faults{flex:none;height:44px;box-sizing:border-box;overflow:hidden;
+    padding:8px 18px;background:#fef2f2;border-top:1px solid #fecaca}
+  .dc-faults.is-clear{background:transparent;border-top-color:var(--line);
+    display:flex;align-items:center}
+  .dc-clear{font-size:.63rem;color:var(--txt-muted);font-weight:700;letter-spacing:.06em}
+  .dc-fault-row{display:flex;gap:8px;align-items:baseline;font-size:.71rem;padding:3px 4px;
+    margin:0 -4px;cursor:pointer;border-radius:6px;min-width:0;white-space:nowrap}
+  .dc-fault-row:hover{background:rgba(190,18,60,.08)}
+  .dc-fault-row .fd{font-weight:800;color:#991b1b;flex:0 1 auto;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dc-fault-row .fx{color:#b91c1c;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    flex:1 1 auto;min-width:0}
+  .dc-fault-row .fx .fx-val{color:#be123c;font-family:'JetBrains Mono',monospace}
+  .dc-fault-row .fx-dur{color:#9f1239;opacity:.7;font-weight:700;font-size:.63rem;
+    flex:none;font-family:'JetBrains Mono',monospace}
+  .dc-more{flex:none;margin-left:6px;font-size:.6rem;font-weight:800;color:#b91c1c;
+    background:#fff;border:1px solid #fecaca;border-radius:999px;padding:1px 7px;
+    letter-spacing:.04em;white-space:nowrap}
+
+  /* a thin state bar right under the header, same read as the plant band */
+  .dc-availbar{flex:none;display:flex;height:5px;margin:11px 20px 0;
+    border-radius:99px;overflow:hidden;background:#eef2f7}
+  .dc-availbar span{display:block;transition:width .5s cubic-bezier(.4,0,.2,1)}
+
+  .dc-counts{flex:none;display:grid;grid-template-columns:repeat(4,1fr);
+    border-top:1px solid var(--line);background:#f8fafc}
+  /* each count is its own control — click to see just those drives */
+  .dc-count{padding:9px 6px;text-align:center;border-left:1px solid var(--line);
+    background:transparent;cursor:pointer;transition:background .15s ease}
+  .dc-count:hover{background:#eef2f7}
+  .dc-count:hover .n{transform:scale(1.08)}
+  .dc-count .n{display:block;transition:transform .15s ease}
+  .dc-count:first-child{border-left:0}
+  .dc-count .n{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1rem;
+    font-variant-numeric:tabular-nums}
+  .dc-count .c{display:block;font-size:.55rem;color:var(--txt-muted);
+    text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px;font-weight:700}
+
+  #deptGrid.arranging .dept-card{cursor:grab;outline:2px dashed var(--amber);outline-offset:2px}
+  #deptGrid.arranging .dept-card:hover{transform:none}
+  #deptGrid.arranging .dept-card.dragging{opacity:.4}
+
+  @media (prefers-reduced-motion: reduce){
+    .dept-card,.dc-bar span{animation:none!important;transition:none!important}
+  }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/dept_overview.js?v={{ asset_v('js/dept_overview.js') }}"></script>
+<script>deptInit();</script>
+{% endblock %}

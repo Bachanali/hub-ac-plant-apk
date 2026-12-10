@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Departments — VFD Monitoring{% endblock %}
+{% block crumb %}Departments{% endblock %}
+{% block heading %}Departments{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+  <div class="flex justify-end items-center gap-3 flex-wrap" data-alarm-bar>
+    {% if current_user.role == 'Admin' %}
+    <div class="flex items-center gap-1" title="Card width">
+      <span class="text-slate-400 text-xs">↔</span>
+      <input type="range" id="dcW" min="160" max="380" value="200" step="10"
+             oninput="setDeptCardSize()" class="accent-amber-500" style="width:80px">
+    </div>
+    <div class="flex items-center gap-1" title="Card height">
+      <span class="text-slate-400 text-xs">↕</span>
+      <input type="range" id="dcH" min="120" max="260" value="150" step="10"
+             oninput="setDeptCardSize()" class="accent-amber-500" style="width:80px">
+    </div>
+    <button onclick="toggleDeptArrange()" id="deptArrangeBtn" class="btn btn-secondary text-sm px-3 py-2">⇅ Arrange Cards</button>
+    <button onclick="openDeptTheme()" class="btn btn-secondary text-sm px-3 py-2">🎨 Card Theme</button>
+    {% endif %}
+    {% if current_user.role in ['Admin'] %}
+    <button onclick="openAddDept()" class="btn-primary text-sm px-4 py-2">+ Add Department</button>
+    {% endif %}
+  </div>
+
+  <!-- Department cards -->
+  <div id="deptCards" class="grid gap-3" data-skeleton="card:8" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))"></div>
+</div>
+
+<script>
+function _applyDeptCardSize(w,h){
+  w=w||200; h=h||150;
+  const grid=document.getElementById('deptCards');
+  if(grid) grid.style.gridTemplateColumns=`repeat(auto-fill,minmax(${w}px,1fr))`;
+  document.documentElement.style.setProperty('--dept-card-minh', h+'px');
+}
+let _dcSaveTimer=null;
+function setDeptCardSize(){
+  const w=document.getElementById('dcW')?.value||200;
+  const h=document.getElementById('dcH')?.value||150;
+  _applyDeptCardSize(w,h);
+  clearTimeout(_dcSaveTimer);
+  _dcSaveTimer=setTimeout(()=>{
+    fetch('/api/dept_card_size',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({w,h})}).catch(()=>{});
+  },400);
+}
+(async function(){
+  try{
+    const r=await fetch('/api/dept_card_size').then(r=>r.json());
+    const w=r.w||200, h=r.h||150;
+    if(document.getElementById('dcW'))document.getElementById('dcW').value=w;
+    if(document.getElementById('dcH'))document.getElementById('dcH').value=h;
+    _applyDeptCardSize(w,h);
+  }catch(e){ _applyDeptCardSize(); }
+})();
+</script>
+
+
+<!-- Department Devices Modal -->
+<div id="deptDevModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl w-full max-w-5xl mx-4 max-h-[85vh] flex flex-col">
+    <div class="panel-h flex items-center justify-between">
+      <div>
+        <h3 class="text-white font-bold text-lg" id="deptDevTitle">Department Devices</h3>
+        <div class="sub" id="deptDevSub">Devices linked to this department</div>
+      </div>
+      <button onclick="document.getElementById('deptDevModal').classList.add('hidden')"
+              class="btn btn-ghost btn-sm">✕ Close</button>
+    </div>
+    <div id="deptDevCards" class="flex-1 overflow-y-auto p-4 grid gap-3"
+         style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">
+    </div>
+  </div>
+</div>
+
+<!-- Data Link Modal -->
+<div id="linkModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-6 w-full max-w-lg mx-4 max-h-[80vh] flex flex-col">
+    <h3 class="text-white font-bold text-lg mb-1">Data Link — <span id="linkDeptName"></span></h3>
+    <p class="text-slate-400 text-xs mb-4">Select which drives belong to this department.</p>
+    <div id="linkDeviceList" class="flex-1 overflow-y-auto space-y-2 mb-4"></div>
+    <div class="flex justify-end gap-3">
+      <button onclick="closeLinkModal()" class="btn-secondary px-4 py-2 text-sm">Cancel</button>
+      <button onclick="saveLinkModal()" class="btn-primary px-4 py-2 text-sm">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Department Card Theme Modal (Admin) -->
+{% if current_user.role == 'Admin' %}
+<div id="deptThemeModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-5 w-full max-w-lg mx-4 max-h-[85vh] overflow-y-auto">
+    <h3 class="text-white font-bold text-lg mb-1">🎨 Department Card Theme</h3>
+    <p class="text-slate-400 text-xs mb-4">Colours and text sizes for the department tiles on this page. Saved for every user.</p>
+
+    <div class="text-xs text-slate-400 font-bold uppercase mb-2">Colors</div>
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <label class="flex items-center justify-between text-sm text-white">Background
+        <span class="flex items-center gap-2">
+          <span class="text-xs text-slate-400">auto<input type="checkbox" id="dth_bg_auto" class="ml-1 align-middle" onchange="document.getElementById('dth_bg').disabled=this.checked"></span>
+          <input type="color" id="dth_bg" class="h-8 w-14"></span></label>
+      <label class="flex items-center justify-between text-sm text-white">Department name
+        <input type="color" id="dth_title" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">Power value
+        <span class="flex items-center gap-2">
+          <span class="text-xs text-slate-400">auto<input type="checkbox" id="dth_power_auto" class="ml-1 align-middle" onchange="document.getElementById('dth_power').disabled=this.checked"></span>
+          <input type="color" id="dth_power" class="h-8 w-14"></span></label>
+      <label class="flex items-center justify-between text-sm text-white">Description
+        <input type="color" id="dth_desc" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">Label text
+        <input type="color" id="dth_label" class="ml-2 h-8 w-14"></label>
+      <label class="flex items-center justify-between text-sm text-white">Online text
+        <input type="color" id="dth_online" class="ml-2 h-8 w-14"></label>
+    </div>
+
+    <div class="text-xs text-slate-400 font-bold uppercase mb-2">Text size (px)</div>
+    <div class="grid grid-cols-3 gap-3 mb-4">
+      <label class="text-sm text-white">Title
+        <input type="number" id="dth_titleSize" min="10" max="28" class="form-input w-full mt-1"></label>
+      <label class="text-sm text-white">Value
+        <input type="number" id="dth_valueSize" min="14" max="56" class="form-input w-full mt-1"></label>
+      <label class="text-sm text-white">Label
+        <input type="number" id="dth_labelSize" min="8" max="18" class="form-input w-full mt-1"></label>
+    </div>
+    <div class="mb-4">
+      <label class="text-sm text-white">Corner radius (px)
+        <input type="number" id="dth_radius" min="0" max="30" class="form-input w-full mt-1"></label>
+    </div>
+
+    <div class="flex justify-between gap-3">
+      <button onclick="resetDeptTheme()" class="btn btn-ghost px-4 py-2 text-sm" style="color:#be123c">Reset to default</button>
+      <div class="flex gap-2">
+        <button onclick="document.getElementById('deptThemeModal').classList.add('hidden')" class="btn btn-ghost px-4 py-2 text-sm">Cancel</button>
+        <button onclick="saveDeptTheme()" class="btn-primary px-4 py-2 text-sm">Apply &amp; Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Add/Edit Dept Modal -->
+<div id="deptModal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+  <div class="panel rounded-xl p-6 w-full max-w-md mx-4">
+    <h3 class="text-white font-bold text-lg mb-4" id="deptModalTitle">Add Department</h3>
+    <div class="space-y-3">
+      <div><label class="text-sm text-white">Name</label>
+        <input id="deptName" class="form-input w-full mt-1"></div>
+      <div><label class="text-sm text-white">Description</label>
+        <input id="deptDesc" class="form-input w-full mt-1"></div>
+    </div>
+    <div class="flex justify-end gap-3 mt-5">
+      <button onclick="closeDeptModal()" class="btn-secondary px-4 py-2 text-sm">Cancel</button>
+      <button onclick="saveDept()" class="btn-primary px-4 py-2 text-sm">Save</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>const _canEdit={{ 'true' if current_user.role in ['Admin'] else 'false' }};</script>
+<script src="/static/js/departments.js?v={{ asset_v('js/departments.js') }}"></script><script>initDepartments();</script>
+{% endblock %}
