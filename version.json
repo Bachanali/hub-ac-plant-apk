@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "2.0",
-  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=2.0",
-  "notes": "Offline pages bundled from vfd-scada-monitor; data via API"
+  "versionCode": 12,
+  "versionName": "2.1",
+  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=2.1",
+  "notes": "Faster local page rendering: short splash, no network gate"
 }

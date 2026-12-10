@@ -421,12 +421,12 @@ public class MainActivity extends Activity {
         handler.postDelayed(this::checkForUpdate, 1200L);   // silent background check
     }
 
-    /** Fade the in-activity splash into the branded loading view / dashboard. */
+    /** Brief brand splash — pages come from the APK now, so no long wait is needed. */
     private void fadeSplash() {
         splashOverlay.postDelayed(() -> {
             if (splashOverlay == null || splashOverlay.getVisibility() == View.GONE) return;
             AlphaAnimation fade = new AlphaAnimation(1f, 0f);
-            fade.setDuration(320);
+            fade.setDuration(180);
             fade.setFillAfter(true);
             fade.setAnimationListener(new Animation.AnimationListener() {
                 @Override
@@ -443,11 +443,11 @@ public class MainActivity extends Activity {
                 public void onAnimationRepeat(Animation animation) { }
             });
             splashOverlay.startAnimation(fade);
-        }, 1600L);
+        }, 260L);
         // Safety net: never let a transparent overlay keep swallowing touches.
         splashOverlay.postDelayed(() -> {
             if (splashOverlay != null) splashOverlay.setVisibility(View.GONE);
-        }, 2050L);
+        }, 700L);
     }
 
     // ---------------------------------------------------------------- web view
@@ -908,11 +908,8 @@ public class MainActivity extends Activity {
         showLoading();
         if (wasError) loadingStatus.setText(R.string.loading_retry);
 
-        if (!isOnline()) {
-            showError(getString(R.string.error_no_internet), getString(R.string.error_internet_detail));
-            return;
-        }
-
+        // Pages are bundled in the APK: render them even with no connection.
+        // Only the data/API calls will fail (and the pages show empty state).
         webView.stopLoading();
         webView.loadUrl(TARGET_URL);
         handler.postDelayed(timeoutTask, LOAD_TIMEOUT_MS);
