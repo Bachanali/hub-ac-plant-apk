@@ -28,18 +28,19 @@ mkdir -p build/classes build/gen build/staging build/signed
 echo "[1/7] Generating icons from the project favicon..."
 python3 tools/make_icons.py
 
-echo "[2/7] Rendering offline pages from the bundled web project..."
+echo "[2/7] Rendering offline pages from vfd-scada-monitor..."
 python3 tools/build_pages.py
 
 echo "[3/7] Compiling resources..."
 aapt2 compile --dir res -o build/res.zip
 
-echo "[4/7] Linking manifest, resources and offline page assets..."
+echo "[4/7] Linking manifest, resources and web assets..."
 aapt2 link -o build/base.apk -I "$JAR" \
   --manifest AndroidManifest.xml \
   --java build/gen \
+  -A web \
   --min-sdk-version 23 --target-sdk-version 34 \
-  --auto-add-overlay -A assets build/res.zip
+  --auto-add-overlay build/res.zip
 
 mkdir -p "build/gen/$PKG_DIR"
 cat > "build/gen/$PKG_DIR/Version.java" <<EOF

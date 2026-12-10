@@ -1,52 +1,31 @@
 #!/usr/bin/env python3
-"""Render the bundled vfd-scada-monitor templates into offline HTML pages.
+"""Render the vendored vfd-scada-monitor web app into APK assets (Hub Solar pattern).
 
-Source: https://github.com/Bachanali/vfd-scada-monitor (vendored in ./web).
-The pages are rendered once at build time with inert stub data, then shipped in
-APK assets. The WebView serves them locally; only /api/*, /login (POST) and
-other actions go to the live server. So the UI still renders when the server is
-down - it just has no data.
+Source: https://github.com/Bachanali/vfd-scada-monitor (vendored in ./web_src).
+Output: ./web - the asset root used with `aapt2 link -A web`.
+
+LocalServer serves these pages from the APK; only data/actions are proxied to
+the live API, so the whole UI renders even when the server is down.
 """
-import os
-import re
 import shutil
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 BASE = Path(__file__).resolve().parent.parent
+SRC = BASE / "web_src"
 WEB = BASE / "web"
-ASSETS = BASE / "assets"
-PAGES = ASSETS / "pages"
-STATIC = ASSETS / "static"
 
-# URL routes that map 1:1 to a template file name.
-ROUTES = {
-    "dept_overview": "dept_overview.html",
-    "dashboard": "dashboard.html",
-    "login": "login.html",
-    "alarms": "alarms.html",
-    "devices": "devices.html",
-    "departments": "departments.html",
-    "dept_detail": "dept_detail.html",
-    "device_detail": "device_detail.html",
-    "datalogging": "datalogging.html",
-    "reports": "reports.html",
-    "email_reports": "email_reports.html",
-    "tag_mapping": "tag_mapping.html",
-    "plants": "plants.html",
-    "usermanagement": "usermanagement.html",
-    "vfd_monitor": "vfd_monitor.html",
-}
-
-# "/" is the department overview page.
-EXTRA_ROUTES = {
-    "index": "dept_overview.html",
-}
+ROUTES = [
+    "login", "dept_overview", "dashboard", "departments", "alarms",
+    "vfd_monitor", "devices", "tag_mapping", "datalogging", "reports",
+    "email_reports", "plants", "usermanagement", "dept_detail", "device_detail",
+]
 
 
 class Stub:
     """Inert object: every attribute returns a harmless placeholder."""
+
     def __init__(self, **kw):
         self.__dict__.update(kw)
 
@@ -76,15 +55,12 @@ def asset_v(path):
 
 
 def main():
-    if PAGES.exists():
-        shutil.rmtree(PAGES)
-    PAGES.mkdir(parents=True, exist_ok=True)
-    if STATIC.exists():
-        shutil.rmtree(STATIC)
-    shutil.copytree(WEB / "static", STATIC)
+    if WEB.exists():
+        shutil.rmtree(WEB)
+    WEB.mkdir(parents=True, exist_ok=True)
 
     env = Environment(
-        loader=FileSystemLoader(str(WEB / "templates")),
+        loader=FileSystemLoader(str(SRC / "templates")),
         undefined=StrictUndefined,
         autoescape=False,
     )
@@ -112,19 +88,26 @@ def main():
         "label": "",
     }
 
-    for route, template in {**ROUTES, **EXTRA_ROUTES}.items():
+    for route in ROUTES:
         ctx = dict(common)
         ctx["page"] = route
-        html = env.get_template(template).render(**ctx)
-        # The heartbeat redirects to /logout from a local page; the native app
-        # handles session clearing itself. Neutralise it so an offline launch
-        # never turns into a failed network navigation / browser error page.
+        html = env.get_template(route + ".html").render(**ctx)
+        # Local pages handle the session natively; never navigate to /logout
+        # over the network (that would show a browser error when offline).
         html = html.replace("window.location.replace('/logout');", "/* offline-safe */;")
-        (PAGES / (route + ".html")).write_text(html, encoding="utf-8")
-        print(f"  {route}.html <- {template}")
+        (WEB / (route + ".html")).write_text(html, encoding="utf-8")
+        print("rendered", route + ".html")
 
-    print(f"Assets: {len(list(PAGES.glob('*.html')))} pages, "
-          f"{sum(1 for _ in STATIC.rglob('*') if _.is_file())} static files")
+    # "/" is the department overview.
+    shutil.copyfile(WEB / "dept_overview.html", WEB / "index.html")
+
+    shutil.copytree(SRC / "static", WEB / "static")
+
+    appicon = BASE / "res" / "drawable" / "splash_logo.png"
+    if appicon.is_file():
+        shutil.copyfile(appicon, WEB / "appicon.png")
+
+    print("web assets ready:", WEB)
 
 
 if __name__ == "__main__":

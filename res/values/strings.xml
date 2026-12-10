@@ -3,7 +3,7 @@
     <string name="app_name">Hub AC-Plant</string>
     <string name="splash_tagline">Online VFD Monitoring</string>
     <string name="loading_text">Loading Hub AC-Plant…</string>
-    <string name="loading_status">Loading dashboard…</string>
+    <string name="loading_status">Connecting to server…</string>
     <string name="loading_retry">Connection lost — retrying…</string>
     <string name="error_hint">Check your connection, then try again.</string>
     <string name="error_title">Couldn\'t load Hub AC-Plant</string>

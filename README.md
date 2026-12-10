@@ -1,12 +1,15 @@
 # Hub AC-Plant (Android APK)
 
-A locked-down kiosk-style native Android shell for the dashboard. The destination is
-compiled into the app in encoded form and is deliberately not documented here.
+A locked-down kiosk-style native Android shell for the dashboard. It follows the
+Hub Solar APK pattern: all pages are bundled in the APK and served by a tiny
+loopback HTTP server, while only data/API requests are proxied to the live
+server. The upstream address is compiled in encoded form and is deliberately
+not documented here.
 
 ## What it does
 
 - Full-screen immersive shell — no address bar or browser chrome. Navigation is locked to the configured host.
-- Every dashboard page is bundled in the APK (rendered from `https://github.com/Bachanali/vfd-scada-monitor`, vendored in `web/`). Pages, CSS, JS and fonts render locally; only data/actions go to the server. If the server is down the whole UI still opens — it just has no live data.
+- All pages are bundled in the APK (rendered from `https://github.com/Bachanali/vfd-scada-monitor`, vendored in `web_src/`) and served by `LocalServer` on `127.0.0.1`. Only `/api/*` and other data/actions are proxied to the live server, so every page renders even when the server is down — it just has no live data.
 - Branded splash, loading, native error and update screens.
 - Native error screens for network loss, DNS/server failure, timeout, SSL and HTTP errors; automatic retry on recovery.
 - Mobile view with pinch zoom.
@@ -24,8 +27,10 @@ compiled into the app in encoded form and is deliberately not documented here.
 | `AndroidManifest.xml` | Manifest (minSdk 23, targetSdk 34) |
 | `src/com/hubacplant/app/` | Kiosk WebView, native bridge, encrypted storage, export, self-update |
 | `res/` | Layouts, colours, strings, launcher/adaptive icons |
-| `web/` | Vendored vfd-scada-monitor templates + static files (offline UI source) |
-| `tools/build_pages.py` | Renders `web/templates` into `assets/pages` (build-time) |
+| `web_src/` | Vendored vfd-scada-monitor templates + static files (offline UI source) |
+| `tools/build_pages.py` | Renders `web_src` into `web/` (APK assets, build-time) |
+| `src/com/hubacplant/app/LocalServer.java` | Loopback server: local pages, proxied data API |
+| `res/xml/network_security_config.xml` | Allows cleartext only on the loopback origin |
 | `tools/make_icons.py` | Regenerates launcher, adaptive and splash artwork |
 | `tools/{r8.jar,uber-apk-signer.jar}` | DEX conversion and APK signing |
 | `sdk/android-34/android.jar` | Android compile classpath |

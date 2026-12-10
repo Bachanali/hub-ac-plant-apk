@@ -49,7 +49,6 @@ import android.widget.Toast;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedReader;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -73,18 +72,11 @@ import org.json.JSONObject;
  */
 public class MainActivity extends Activity {
 
-    // Encoded at build time: no dashboard address appears in source, Git or APK strings.
-    private static final String TARGET_URL = decode(
-            "Mi4uKilgdXU8Pyg1ID9rYmJidzIvOHcpOTs+O3QuOzM2bzhjaG1jdC4pdDQ/LmBrampqanU2NT0zNA==");
-    private static final String ALLOWED_HOST = decode(
-            "PD8oNSA/a2JiYncyLzh3KTk7Pjt0LjszNm84Y2htY3QuKXQ0Py4=");
+    // Pages are served by LocalServer from the APK assets; data is proxied to the
+    // real dashboard server (its address is encoded inside LocalServer).
+    private static final String ALLOWED_HOST = "127.0.0.1";
+    private String targetUrl;
 
-    private static String decode(String encoded) {
-        byte[] raw = android.util.Base64.decode(encoded, android.util.Base64.NO_WRAP);
-        byte[] out = new byte[raw.length];
-        for (int i = 0; i < raw.length; i++) out[i] = (byte) (raw[i] ^ 0x5A);
-        return new String(out, java.nio.charset.StandardCharsets.UTF_8);
-    }
     private static final long LOAD_TIMEOUT_MS = 25000L;
     private static final long AUTO_RETRY_GAP_MS = 1500L;
 
@@ -104,8 +96,7 @@ public class MainActivity extends Activity {
 
     private static final String[] UPDATE_URLS = {
             "https://api.github.com/repos/Bachanali/hub-ac-plant-apk/contents/version.json",
-            "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/version.json",
-            "https://cdn.jsdelivr.net/gh/Bachanali/hub-ac-plant-apk@main/version.json"
+            "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/version.json"
     };
 
     private static final String MOBILE_USER_AGENT =
@@ -330,6 +321,7 @@ public class MainActivity extends Activity {
             })();
             """;
 
+    private LocalServer localServer;
     private WebView webView;
     private View splashOverlay;
     private View loadingView;
@@ -413,20 +405,32 @@ public class MainActivity extends Activity {
         retryButton.setOnClickListener(v -> attemptLoad());
 
         applyFullscreen();
-        clearSessionOnLaunch();
-        maybeClearWebData();
+
+        // Local loopback server: serves the bundled pages and proxies only the data
+        // API to the real dashboard server.
+        try {
+            localServer = new LocalServer(this);
+            localServer.start();
+            // Direct login page — no cached dashboard flash.
+            targetUrl = "http://127.0.0.1:" + localServer.getPort() + "/login";
+        } catch (Exception e) {
+            targetUrl = null;
+        }
+
         configureWebView();
+        clearSessionOnLaunch();
+        clearWebDataAlways();
         attemptLoad();
         fadeSplash();
         handler.postDelayed(this::checkForUpdate, 1200L);   // silent background check
     }
 
-    /** Brief brand splash — pages come from the APK now, so no long wait is needed. */
+    /** Fade the in-activity splash into the branded loading view / dashboard. */
     private void fadeSplash() {
         splashOverlay.postDelayed(() -> {
             if (splashOverlay == null || splashOverlay.getVisibility() == View.GONE) return;
             AlphaAnimation fade = new AlphaAnimation(1f, 0f);
-            fade.setDuration(180);
+            fade.setDuration(320);
             fade.setFillAfter(true);
             fade.setAnimationListener(new Animation.AnimationListener() {
                 @Override
@@ -443,11 +447,11 @@ public class MainActivity extends Activity {
                 public void onAnimationRepeat(Animation animation) { }
             });
             splashOverlay.startAnimation(fade);
-        }, 260L);
+        }, 1600L);
         // Safety net: never let a transparent overlay keep swallowing touches.
         splashOverlay.postDelayed(() -> {
             if (splashOverlay != null) splashOverlay.setVisibility(View.GONE);
-        }, 700L);
+        }, 2050L);
     }
 
     // ---------------------------------------------------------------- web view
@@ -516,17 +520,6 @@ public class MainActivity extends Activity {
                 return !allowNavigation(uri);
             }
 
-            /**
-             * Pages and static files are bundled in the APK. Serve them locally so the
-             * whole UI renders even when the server is down. Only data/actions
-             * (/api/*, POST /login, device writes, ...) go to the live server.
-             */
-            @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view,
-                                                              WebResourceRequest request) {
-                return offlineResource(request.getUrl(), request.getMethod());
-            }
-
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
                 pageLoaded = false;
@@ -542,9 +535,12 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (errorShown || loadFailed) return;
-                // Sub-resource / non-target finishes (favicon, css, images, ...) must be ignored.
-                // Only the main frame (our dashboard URL) counts as "page loaded".
-                if (url == null || !isTargetUrl(url)) return;
+                // Browser ka apna error page (chrome-error://...) ya koi aur URL kabhi na dikhao.
+                if (!isTargetUrl(url)) {
+                    loadFailed = true;
+                    showError(getString(R.string.error_title), getString(R.string.error_server_detail));
+                    return;
+                }
                 pageLoaded = true;
                 handler.removeCallbacks(timeoutTask);
                 hideLoading(true);
@@ -558,9 +554,7 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request,
                                         WebResourceError error) {
-                // Sub-resource errors (favicon, css, images, ...) must NOT kill the page.
-                // Chrome ignores them; we should too. Only main-frame failures are fatal.
-                if (request == null || !request.isForMainFrame()) return;
+                if (!request.isForMainFrame() && pageLoaded) return;
                 loadFailed = true;
                 handler.removeCallbacks(timeoutTask);
                 showError(getString(R.string.error_title), describeError(error.getErrorCode()));
@@ -569,9 +563,7 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request,
                                             WebResourceResponse response) {
-                // Ignore sub-resource HTTP errors (e.g. missing favicon.ico) — they must
-                // not take down the whole page. Only main-frame failures are fatal.
-                if (request == null || !request.isForMainFrame()) return;
+                if (!request.isForMainFrame() && pageLoaded) return;
                 int status = response.getStatusCode();
                 if (status >= 400) {
                     loadFailed = true;
@@ -582,10 +574,10 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onReceivedSslError(WebView view, SslErrorHandler sslHandler, SslError error) {
-                sslHandler.cancel();
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                handler.cancel();
                 loadFailed = true;
-                MainActivity.this.handler.removeCallbacks(timeoutTask);
+                handler.removeCallbacks(timeoutTask);
                 showError(getString(R.string.error_title), getString(R.string.error_secure_detail));
             }
 
@@ -643,77 +635,14 @@ public class MainActivity extends Activity {
         webView.setDownloadListener(this::startDownload);
     }
 
-    // ------------------------------------------------------- offline page assets
-
-    /**
-     * Return a locally bundled page / static file for this URL, or null to let
-     * the request go to the network. POST and all API/action requests always go
-     * to the network; only the user-facing HTML/CSS/JS is served from assets.
-     */
-    private WebResourceResponse offlineResource(Uri uri, String method) {
-        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) return null;
-        String host = uri.getHost();
-        if (host == null || !ALLOWED_HOST.equalsIgnoreCase(host)) return null;
-        if (method != null && !"GET".equalsIgnoreCase(method)
-                && !"HEAD".equalsIgnoreCase(method)) return null;
-
-        String path = uri.getPath();
-        if (path == null) return null;
-        String asset;
-        if (path.equals("/") || path.equals("/index.html")) {
-            asset = "pages/index.html";
-        } else if (path.equals("/login")) {
-            asset = "pages/login.html";
-        } else if (path.equals("/logout")) {
-            // An explicit logout is handled here - no network round trip needed.
-            runOnUiThread(() -> {
-                CookieManager cm = CookieManager.getInstance();
-                cm.removeAllCookies(null);
-                cm.flush();
-            });
-            asset = "pages/login.html";
-        } else if (path.startsWith("/static/")) {
-            asset = "static/" + path.substring("/static/".length());
-        } else if (path.matches("/device/\\d+")) {
-            asset = "pages/device_detail.html";
-        } else if (path.matches("/dept/\\d+") || path.matches("/departments/\\d+")) {
-            asset = "pages/dept_detail.html";
-        } else {
-            String name = path.startsWith("/") ? path.substring(1) : path;
-            if (name.endsWith(".html")) name = name.substring(0, name.length() - 5);
-            if (name.isEmpty() || name.contains("/") || name.contains("..")) return null;
-            asset = "pages/" + name + ".html";
-        }
-        if (asset.contains("..")) return null;
-
-        try {
-            InputStream in = getAssets().open(asset);
-            String mime = assetMime(asset);
-            String encoding = mime.startsWith("text/") || mime.contains("javascript")
-                    ? "utf-8" : null;
-            return new WebResourceResponse(mime, encoding, in);
-        } catch (IOException e) {
-            return null;   // not bundled - fall back to the network
-        }
-    }
-
-    private static String assetMime(String asset) {
-        if (asset.endsWith(".html")) return "text/html";
-        if (asset.endsWith(".css")) return "text/css";
-        if (asset.endsWith(".js")) return "application/javascript";
-        if (asset.endsWith(".woff2")) return "font/woff2";
-        if (asset.endsWith(".svg")) return "image/svg+xml";
-        if (asset.endsWith(".png")) return "image/png";
-        if (asset.endsWith(".json")) return "application/json";
-        return "application/octet-stream";
-    }
-
     /** Kiosk rule: only this project's host may be opened, and only inside this WebView. */
     /** Sirf yahi URL dashboard hai — baaki sab (browser error page bhi) native error ban jaye. */
     private static boolean isTargetUrl(String url) {
         if (url == null || url.startsWith("chrome-error:")) return false;
         Uri uri = Uri.parse(url);
-        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) return false;
+        if (uri == null) return false;
+        String scheme = uri.getScheme();
+        if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) return false;
         String host = uri.getHost();
         return host != null && host.equalsIgnoreCase(ALLOWED_HOST);
     }
@@ -908,10 +837,18 @@ public class MainActivity extends Activity {
         showLoading();
         if (wasError) loadingStatus.setText(R.string.loading_retry);
 
-        // Pages are bundled in the APK: render them even with no connection.
-        // Only the data/API calls will fail (and the pages show empty state).
+        if (!isOnline()) {
+            showError(getString(R.string.error_no_internet), getString(R.string.error_internet_detail));
+            return;
+        }
+
+        if (targetUrl == null) {
+            showError(getString(R.string.error_title), getString(R.string.error_generic_detail));
+            return;
+        }
+
         webView.stopLoading();
-        webView.loadUrl(TARGET_URL);
+        webView.loadUrl(targetUrl);
         handler.postDelayed(timeoutTask, LOAD_TIMEOUT_MS);
     }
 
@@ -937,17 +874,19 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
-    /** Cache/history/storage sirf 30 din me ek baar clear karo — warna preserve rakho. */
-    private void maybeClearWebData() {
+    /** Har launch par cache/history/storage sab clear — direct login page dikhe. */
+    private void clearWebDataAlways() {
         try {
-            long last = prefs.getLong(KEY_LAST_WEB_CLEAR, 0L);
-            long now = System.currentTimeMillis();
-            if (last != 0L && now - last < WEB_CLEAR_INTERVAL_MS) return;
-            webView.clearCache(true);
-            webView.clearHistory();
-            webView.clearFormData();
-            android.webkit.WebStorage.getInstance().deleteAllData();
-            prefs.edit().putLong(KEY_LAST_WEB_CLEAR, now).apply();
+            if (webView != null) {
+                webView.clearCache(true);
+                webView.clearHistory();
+                webView.clearFormData();
+                android.webkit.WebStorage.getInstance().deleteAllData();
+            }
+            CookieManager cm = CookieManager.getInstance();
+            cm.removeAllCookies(null);
+            cm.flush();
+            prefs.edit().remove(KEY_LAST_WEB_CLEAR).apply();
         } catch (Exception ignored) {
             // best effort
         }
@@ -1217,61 +1156,68 @@ public class MainActivity extends Activity {
         updateDownloadBtn.setEnabled(false);
         updateStatusText.setText(getString(R.string.update_status_downloading, 0));
         new Thread(() -> {
-            HttpURLConnection conn = null;
-            boolean ok = false;
-            try {
-                URL url = new URL(apkUrl);
-                conn = (HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(20000);
-                conn.setInstanceFollowRedirects(true);
-                conn.setRequestProperty("User-Agent", "HubACPlant-App");
-                if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) throw new IOException("HTTP " + conn.getResponseCode());
-
-                File dir = new File(getFilesDir(), "updates");
-                if (!dir.exists() && !dir.mkdirs()) throw new IOException("dir");
-                File target = new File(dir, "update.apk");
-                long total = conn.getContentLength();
-                try (InputStream in = new BufferedInputStream(conn.getInputStream());
-                     OutputStream out = new FileOutputStream(target)) {
-                    byte[] buf = new byte[64 * 1024];
-                    long soFar = 0;
-                    int n;
-                    while ((n = in.read(buf)) != -1) {
-                        out.write(buf, 0, n);
-                        soFar += n;
-                        final int pct = total > 0 ? (int) Math.min(100L, soFar * 100L / total) : -1;
-                        runOnUiThread(() -> {
-                            if (updateBar != null && updateStatusText != null) {
-                                if (pct >= 0) {
+            String[] mirrors = {
+                    apkUrl,
+                    "https://cdn.jsdelivr.net/gh/Bachanali/hub-ac-plant-apk@main/HubACPlant.apk",
+                    "https://github.com/Bachanali/hub-ac-plant-apk/raw/main/HubACPlant.apk"
+            };
+            File dir = new File(getFilesDir(), "updates");
+            if (!dir.exists() && !dir.mkdirs()) {
+                updateDownloading = false;
+                return;
+            }
+            File target = new File(dir, "update.apk");
+            for (String mirror : mirrors) {
+                HttpURLConnection conn = null;
+                try {
+                    conn = (HttpURLConnection) new URL(mirror).openConnection();
+                    conn.setConnectTimeout(30000);
+                    conn.setReadTimeout(60000);
+                    conn.setInstanceFollowRedirects(true);
+                    conn.setRequestProperty("User-Agent", "HubACPlant-App");
+                    if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) throw new IOException("HTTP");
+                    long total = conn.getContentLength();
+                    try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                         OutputStream out = new FileOutputStream(target)) {
+                        byte[] buf = new byte[64 * 1024];
+                        long soFar = 0;
+                        int n;
+                        while ((n = in.read(buf)) != -1) {
+                            out.write(buf, 0, n);
+                            soFar += n;
+                            final int pct = total > 0 ? (int) Math.min(100L, soFar * 100L / total) : -1;
+                            runOnUiThread(() -> {
+                                if (updateBar != null && updateStatusText != null && pct >= 0) {
                                     updateBar.setProgress(pct);
                                     updateStatusText.setText(getString(R.string.update_status_downloading, pct));
                                 }
-                            }
-                        });
+                            });
+                        }
+                        out.flush();
                     }
-                    out.flush();
+                    if (target.length() < 100000L) throw new IOException("short file");
+                    final Uri uri = Uri.parse("content://com.hubacplant.app.fileprovider/updates/" + target.getName());
+                    runOnUiThread(() -> {
+                        updateBar.setProgress(100);
+                        updateStatusText.setText(R.string.update_status_done);
+                        updateDownloadBtn.setVisibility(View.GONE);
+                        updateInstallBtn.setVisibility(View.VISIBLE);
+                        updateDownloadedUri = uri;
+                        handler.postDelayed(() -> promptInstall(uri), 350L);
+                    });
+                    updateDownloading = false;
+                    return;
+                } catch (Exception ignored) {
+                    // try next mirror
+                } finally {
+                    if (conn != null) conn.disconnect();
                 }
-                if (target.length() < 100000L) throw new IOException("short file");
-                final Uri uri = Uri.parse("content://com.hubacplant.app.fileprovider/updates/" + target.getName());
-                runOnUiThread(() -> {
-                    updateBar.setProgress(100);
-                    updateStatusText.setText(R.string.update_status_done);
-                    updateDownloadBtn.setVisibility(View.GONE);
-                    updateInstallBtn.setVisibility(View.VISIBLE);
-                    updateDownloadedUri = uri;
-                    handler.postDelayed(() -> promptInstall(uri), 350L);
-                });
-                ok = true;
-            } catch (Exception e) {
-                runOnUiThread(() -> {
-                    updateStatusText.setText(R.string.update_status_failed);
-                    updateDownloadBtn.setEnabled(true);
-                });
-            } finally {
-                if (conn != null) conn.disconnect();
-                updateDownloading = false;
             }
+            updateDownloading = false;
+            runOnUiThread(() -> {
+                updateStatusText.setText(R.string.update_status_failed);
+                updateDownloadBtn.setEnabled(true);
+            });
         }, "hub-update-download").start();
     }
 
@@ -1481,6 +1427,10 @@ public class MainActivity extends Activity {
             }
         }
         updateDialog = null;
+        if (localServer != null) {
+            localServer.stop();
+            localServer = null;
+        }
         if (webView != null) {
             webView.destroy();
             webView = null;
