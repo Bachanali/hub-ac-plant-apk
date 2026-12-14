@@ -146,6 +146,120 @@
     .ap-foot{padding:11px 14px}
   }
   @media (max-width:900px){.alarm-fab{bottom:12px;right:12px}}
+
+  /* ── Plant overview — instrument rail, polished ──────────────────
+     Graphite identity cell with a faint engineering-grid texture and an
+     amber edge; metric cells carry their own accent tick, tabular values
+     with tinted unit pills; count cells get state dots and hover accents. */
+  .gv-wrap{padding:1rem 1.5rem 0}
+  .plant-hero{position:relative;display:flex;flex-direction:column;gap:8px;
+    padding:12px 12px 10px;margin-bottom:2px;
+    background:#eef2f7;border:1px solid #8296ad;border-radius:12px;
+    box-shadow:0 8px 22px -14px rgba(15,23,42,.20)}
+  .ph-bar{position:absolute;left:0;right:0;top:0;height:4px;overflow:hidden;
+    border-radius:12px 12px 0 0;background:#d7dee8}
+  .ph-bar .seg{display:block;height:100%;transition:width .5s cubic-bezier(.4,0,.2,1)}
+  .ph-bar .seg.run  {background:#0e9f6e}
+  .ph-bar .seg.stop {background:#94a3b8}
+  .ph-bar .seg.fault{background:#e02424}
+  .ph-bar .seg.off  {background:#c3ccd9}
+
+  .ph-rail{display:grid;grid-template-columns:auto 1fr 1fr .95fr;
+    border:1px solid #8296ad;border-radius:9px;overflow:hidden;background:#fff;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
+  .ph-title{position:relative;background:linear-gradient(180deg,#283649,#131c2a);
+    padding:8px 14px 9px;display:flex;flex-direction:column;gap:3px;
+    justify-content:center;min-width:132px;border-bottom:2px solid #f59e0b}
+  .ph-title::before{content:'';position:absolute;inset:0;pointer-events:none;
+    background:
+      linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/38px 38px,
+      linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/38px 38px;
+    -webkit-mask-image:linear-gradient(160deg,#000 25%,transparent 80%);
+            mask-image:linear-gradient(160deg,#000 25%,transparent 80%)}
+  .ph-title .ph-eyebrow{position:relative;font-size:.58rem;font-weight:900;
+    letter-spacing:.18em;text-transform:uppercase;color:#e2e8f0;white-space:nowrap}
+  .ph-title .ph-date{position:relative;font-size:.55rem;color:#8ea3bd;font-weight:700;
+    font-family:'JetBrains Mono',monospace;white-space:nowrap}
+  .ph-title .ph-timer{display:flex;align-items:center;gap:9px;margin-top:3px;position:relative}
+  .ph-live{display:inline-flex;align-items:center;gap:5px;font-size:.55rem;
+    font-weight:900;letter-spacing:.13em;text-transform:uppercase;color:#6ee7b7}
+  .ph-live-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;
+    box-shadow:0 0 7px rgba(34,197,94,.7);animation:phPulse 1.8s ease-in-out infinite}
+  @keyframes phPulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .ph-clock{font-family:'JetBrains Mono',monospace;font-size:.8rem;
+    color:#f8fafc;font-weight:800}
+
+  .ph-cell{--mc:#94a3b8;position:relative;padding:9px 12px 8px;
+    border-left:1px solid #dbe3ec;background:#fff;
+    display:flex;flex-direction:column;gap:5px;min-width:0}
+  .ph-cell::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;
+    background:linear-gradient(90deg,var(--mc),
+      color-mix(in srgb,var(--mc) 15%,transparent) 86%)}
+  .ph-rail .ph-cell:nth-child(2){--mc:#0e9f6e}
+  .ph-rail .ph-cell:nth-child(3){--mc:#0284c7}
+  .ph-rail .ph-cell:nth-child(4){--mc:#0e9f6e}
+  .ph-cell .ph-l{font-size:.52rem;font-weight:900;letter-spacing:.13em;
+    text-transform:uppercase;color:#64748b}
+  .ph-cell .ph-v{font-family:'JetBrains Mono',monospace;font-weight:800;
+    font-size:1.6rem;line-height:1;letter-spacing:-.02em;
+    font-variant-numeric:tabular-nums;color:var(--txt)}
+  .ph-cell .ph-v.kw{color:#047857}
+  .ph-cell .ph-v.amp{color:#0e7490}
+  .ph-cell .ph-v.avail{color:#047857}
+  .ph-cell .ph-v i{font-style:normal;font-size:.55rem;font-weight:800;color:#5b7a6b;
+    background:rgba(4,120,87,.10);border-radius:5px;padding:2px 6px;margin-left:6px}
+  .ph-cell .ph-v.amp i{color:#3b6c86;background:rgba(14,116,144,.10)}
+  .ph-cellside{display:flex;align-items:center;gap:7px;min-width:0}
+  .ph-cellside em{font-style:normal;font-size:.53rem;color:#64748b;font-weight:700;
+    white-space:nowrap;font-family:'JetBrains Mono',monospace;
+    background:rgba(15,23,42,.045);border-radius:5px;padding:1px 6px}
+  .ph-spark{width:64px;height:15px;flex:none;display:block}
+  .ph-trend{font-size:.55rem;font-weight:800;padding:2px 6px;border-radius:999px}
+  .ph-trend.up{color:#047857;background:rgba(74,222,128,.18)}
+  .ph-trend.down{color:#b91c1c;background:rgba(252,165,165,.2)}
+  .ph-trend.flat{color:#64748b;background:rgba(159,179,200,.16)}
+
+  .ph-counts{display:grid;grid-template-columns:repeat(7,1fr);
+    border:1px solid #8296ad;border-radius:9px;overflow:hidden;background:#fff}
+  .ph-count{--c:#334155;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    border-left:1px solid #dbe3ec;background:#f8fafc;padding:6px 8px;
+    cursor:pointer;transition:.14s;text-align:center;min-width:0}
+  .ph-count:first-child{border-left:0}
+  .ph-count.run  {--c:#047857}
+  .ph-count.fault{--c:#b91c1c}
+  .ph-count.stop {--c:#475569}
+  .ph-count.off  {--c:#64748b}
+  .ph-count.alarmcount{--c:#64748b}
+  .ph-count.alarmcount.bad{--c:#b91c1c;background:#fef2f2;
+    border-color:#fca5a5}
+  .ph-count.alarmcount.bad:hover{background:#fee2e2}
+  .ph-count.alarmcount.bad .k::before{animation:phPulse .9s ease-in-out infinite}
+  .ph-count:hover{background:#eef2f7;
+    border-color:color-mix(in srgb,var(--c) 35%,#dbe3ec)}
+  .ph-count .k{font-size:.53rem;font-weight:800;letter-spacing:.1em;
+    text-transform:uppercase;color:#64748b;white-space:nowrap;
+    display:inline-flex;align-items:center;gap:5px}
+  .ph-count .k::before{content:'';width:5px;height:5px;border-radius:50%;
+    background:var(--c);flex:none}
+  .ph-count .v{font-family:'JetBrains Mono',monospace;font-weight:800;
+    font-size:1.02rem;line-height:1;color:var(--c);font-variant-numeric:tabular-nums}
+
+  @media (max-width:900px){
+    .ph-rail{grid-template-columns:auto 1fr}
+    .ph-cell{border-top:1px solid #dbe3ec}
+    .ph-rail .ph-cell:nth-child(2){border-top:0}
+    .ph-rail .ph-cell:nth-child(3),
+    .ph-rail .ph-cell:nth-child(4){grid-column:2}
+    .ph-spark{display:none}
+    .ph-counts{grid-template-columns:repeat(4,1fr)}
+    .ph-count:nth-child(5){border-left:0}
+    .ph-count:nth-child(n+5){border-top:1px solid #dbe3ec}}
+  @media (prefers-reduced-motion: reduce){
+    .ph-live-dot{animation:none}.ph-bar .seg{transition:none}.ph-count{transition:none}}
+
+
+
+
   @media (prefers-reduced-motion: reduce){
     .alarm-fab,.alarm-fab .af-count,#alarmPanel,.ap-modal{animation:none!important;transition:none!important}
   }
@@ -225,6 +339,67 @@
 
   <!-- ===================== MAIN ===================== -->
   <div class="main">
+    <!-- Global plant overview — instrument rail (every page; the dashboard keeps
+         its own plant-filter-aware copy and hides this one via plant-hero.js) -->
+    <div class="gv-wrap" id="gvWrap" style="display:none">
+      <div class="plant-hero">
+        <div class="ph-bar" id="gvAvailBar" title="Drive states across the plant">
+          <span class="seg run"    style="width:0%"></span>
+          <span class="seg stop"   style="width:0%"></span>
+          <span class="seg fault"  style="width:0%"></span>
+          <span class="seg off"    style="width:0%"></span>
+        </div>
+        <div class="ph-rail">
+          <div class="ph-title">
+            <span class="ph-eyebrow">Plant Overview</span>
+            <span class="ph-date" id="gvDate"></span>
+            <span class="ph-timer">
+              <span class="ph-live"><span class="ph-live-dot"></span>Live</span>
+              <span class="ph-clock" id="gvClock">--:--:--</span>
+            </span>
+          </div>
+          <div class="ph-cell">
+            <span class="ph-l">Power</span>
+            <span class="ph-v kw"><span id="gvKw">0.0</span><i>kW</i></span>
+            <span class="ph-cellside">
+              <svg class="ph-spark" id="gvSparkKw" viewBox="0 0 120 24" preserveAspectRatio="none"></svg>
+              <em id="gvPeakKw"></em><b class="ph-trend" id="gvTrendKw"></b>
+            </span>
+          </div>
+          <div class="ph-cell">
+            <span class="ph-l">Current</span>
+            <span class="ph-v amp"><span id="gvAmp">0.0</span><i>A</i></span>
+            <span class="ph-cellside">
+              <svg class="ph-spark" id="gvSparkAmp" viewBox="0 0 120 24" preserveAspectRatio="none"></svg>
+              <em id="gvPeakAmp"></em><b class="ph-trend" id="gvTrendAmp"></b>
+            </span>
+          </div>
+          <div class="ph-cell availcell">
+            <span class="ph-l">Availability</span>
+            <span class="ph-v avail"><span id="gvAvailPct">—</span><i>%</i></span>
+            <span class="ph-cellside"><em>running now</em></span>
+          </div>
+        </div>
+        <div class="ph-counts">
+          <button class="ph-count" onclick="location.href='/vfd_monitor'" title="Show every drive">
+            <span class="k">Drives</span><span class="v" id="gvDrives">0</span></button>
+          <button class="ph-count run" onclick="location.href='/vfd_monitor?state=run'" title="Running drives">
+            <span class="k">Run</span><span class="v" id="gvRun">0</span></button>
+          <button class="ph-count stop" onclick="location.href='/vfd_monitor?state=stop'" title="Stopped drives">
+            <span class="k">Stop</span><span class="v" id="gvStop">0</span></button>
+          <button class="ph-count fault" onclick="location.href='/vfd_monitor?state=fault'" title="Faulted drives">
+            <span class="k">Fault</span><span class="v" id="gvFault">0</span></button>
+          <button class="ph-count off" onclick="location.href='/vfd_monitor?state=offline'" title="Offline drives">
+            <span class="k">Off</span><span class="v" id="gvOff">0</span></button>
+          <button class="ph-count alarmcount" onclick="toggleAlarmPanel(event)"
+                  title="Active alarms — click to open the alarm popup">
+            <span class="k">Alarms</span><span class="v ph-alarmv">0</span></button>
+          <button class="ph-count" onclick="location.href='/'"
+                  title="Open the dashboard">
+            <span class="k">Depts</span><span class="v" id="gvDepts">0</span></button>
+        </div>
+      </div>
+    </div>
     <main class="content">{% block content %}{% endblock %}</main>
   </div>
 </div>
@@ -278,6 +453,7 @@ document.documentElement.setAttribute('data-theme', 'light');
 </script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 <script src="{{ url_for('static', filename='js/alarm-bar.js') }}?v={{ asset_v('js/alarm-bar.js') }}"></script>
+<script src="{{ url_for('static', filename='js/plant-hero.js') }}?v={{ asset_v('js/plant-hero.js') }}"></script>
 {% block scripts %}{% endblock %}
 <script>
 // Right-click menu is disabled across the app.

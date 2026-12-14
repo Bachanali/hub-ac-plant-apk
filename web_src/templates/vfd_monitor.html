@@ -155,24 +155,26 @@
   .vfd-card{
     position:relative;overflow:hidden;
     display:flex;flex-direction:column;height:100%;
-    background:var(--c-bg,#fff);
-    border:1px solid var(--c-border,var(--line));
-    border-radius:16px;padding:0;cursor:pointer;
-    box-shadow:0 1px 2px rgba(15,23,42,.05), 0 10px 26px rgba(15,23,42,.07);
+    background:linear-gradient(180deg,#f7f9fc 0%,#eef1f6 100%);
+    border:1px solid var(--c-border,#94a3b8);
+    border-radius:18px;padding:0;cursor:pointer;
+    box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(15,23,42,.05),0 12px 28px -14px rgba(15,23,42,.16);
     transition:box-shadow .2s cubic-bezier(.4,0,.2,1),
                transform .2s cubic-bezier(.4,0,.2,1),
                border-color .2s ease;
   }
   .vfd-card:hover{
-    transform:translateY(-3px);
-    box-shadow:0 18px 38px rgba(15,23,42,.16);
-    border-color:#c3cedd;
+    transform:translateY(-4px);
+    box-shadow:0 22px 40px -16px rgba(15,23,42,.26),
+               0 0 0 3px color-mix(in srgb,var(--st-accent,#94a3b8) 12%,transparent);
+    border-color:color-mix(in srgb,var(--st-accent,#94a3b8) 38%,var(--line));
   }
   .vfd-card:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-  /* status rail down the left edge — reads like a panel indicator strip */
+  /* state rail along the top — same language as the department cards */
   .vfd-card::before{
-    content:'';position:absolute;top:0;bottom:0;left:0;width:4px;
-    background:var(--st-accent,#94a3b8);
+    content:'';position:absolute;left:0;top:0;right:0;height:3px;
+    background:linear-gradient(90deg,var(--st-accent,#94a3b8),
+      color-mix(in srgb,var(--st-accent,#94a3b8) 20%,transparent) 82%);
   }
   .vfd-card.st-run     { --st-accent:var(--c-run,#0e9f6e);   --st-soft:#ecfdf5 }
   .vfd-card.st-fault   { --st-accent:var(--c-fault,#e02424); --st-soft:#fef2f2 }
@@ -187,33 +189,36 @@
     animation:vfdFaultGlow 1.8s ease-in-out infinite;
   }
   @keyframes vfdFaultGlow{
-    0%,100%{box-shadow:0 1px 2px rgba(15,23,42,.06)}
-    50%{box-shadow:0 0 0 3px rgba(224,36,36,.16), 0 10px 22px rgba(224,36,36,.16)}
+    0%,100%{box-shadow:0 1px 2px rgba(15,23,42,.06),0 0 0 0 rgba(224,36,36,0)}
+    50%{box-shadow:0 1px 2px rgba(15,23,42,.06),
+      0 0 0 4px rgba(224,36,36,.18),0 12px 24px -10px rgba(224,36,36,.25)}
   }
   .vfd-card.st-fault:hover{animation-play-state:paused}
 
-  .vc-head{flex:none;display:flex;align-items:flex-start;gap:10px;padding:13px 15px 0 18px}
-  .vc-name{font-weight:800;font-size:.86rem;color:var(--c-text,var(--txt));letter-spacing:-.015em}
-  .vc-dept-pill{
-    display:inline-block;margin-top:5px;font-size:.6rem;font-weight:700;
-    letter-spacing:.03em;
-    color:var(--c-label,#475569);background:var(--c-metricbg,#f1f5f9);
-    border:1px solid var(--c-border,var(--line));border-radius:999px;
-    padding:1px 8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;
-    white-space:nowrap;
-  }
-  .vc-headright{margin-left:auto;text-align:right;flex:none}
-  .vc-dir{display:block;font-size:.58rem;color:var(--c-label,#94a3b8);
-          margin-top:4px;font-weight:600;letter-spacing:.05em}
+  .vc-head{flex:none;display:flex;align-items:center;gap:9px;padding:13px 15px 0}
+  .vc-ico{width:34px;height:34px;border-radius:10px;flex:none;
+    display:grid;place-items:center;
+    background:color-mix(in srgb,var(--st-accent,#94a3b8) 12%,#fff);
+    border:1px solid color-mix(in srgb,var(--st-accent,#94a3b8) 32%,transparent);
+    color:color-mix(in srgb,var(--st-accent,#64748b) 75%,#0f172a)}
+  .vc-ico svg{width:17px;height:17px;display:block}
+  .vc-tt{flex:1;min-width:0}
+  .vc-name{font-weight:800;font-size:.9rem;color:var(--c-text,var(--txt));
+    letter-spacing:-.015em;line-height:1.25;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vc-sub{font-size:.63rem;color:var(--c-label,#64748b);font-weight:700;margin-top:3px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vc-sub .vc-dotsep{opacity:.5;margin:0 3px}
 
   .vc-chip{
-    display:inline-flex;align-items:center;gap:5px;
-    padding:3px 9px;border-radius:999px;
-    background:var(--st-soft);
-    border:1px solid color-mix(in srgb,var(--st-accent) 34%,transparent);
-    font-size:.6rem;font-weight:800;letter-spacing:.08em;color:var(--st-accent);
+    margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;
+    padding:4px 10px;border-radius:999px;
+    background:color-mix(in srgb,var(--st-accent) 10%,#fff);
+    border:1px solid color-mix(in srgb,var(--st-accent) 32%,transparent);
+    font-size:.61rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--st-accent);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.65);
   }
-  .vc-chip .si{width:10px;height:10px;flex:none;color:var(--st-accent)}
   .vfd-lamp{width:7px;height:7px;border-radius:50%;display:inline-block;
             background:var(--st-accent)}
   .lamp-run  {animation:vfdpulse 2s ease-in-out infinite}
@@ -221,8 +226,9 @@
   @keyframes vfdpulse{0%,100%{opacity:1}50%{opacity:.28}}
 
   .vc-alarm{
-    flex:none;margin:9px 15px 0 18px;padding:5px 9px;border-radius:8px;
-    background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;
+    flex:none;margin:10px 15px 0 18px;padding:6px 10px;border-radius:9px;
+    background:linear-gradient(90deg,#fef2f2,#fffdfb 70%);
+    border:1px solid #fecaca;border-left:3px solid #e02424;color:#b91c1c;
     font-size:.68rem;font-weight:700;display:flex;align-items:center;gap:6px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
@@ -232,8 +238,8 @@
 
   .vc-dial{position:relative;width:82px;height:82px;flex:none}
   .vc-gauge{width:82px;height:82px;display:block}
-  .vc-gauge .g-face{fill:#fbfcfe;stroke:#e3e9f1;stroke-width:1}
-  .vc-gauge .g-track{stroke:#e8edf4}
+  .vc-gauge .g-face{fill:#f2f5f2;stroke:#c9d4cd;stroke-width:1}
+  .vc-gauge .g-track{stroke:#e0e8e1}
   .vc-gauge .g-val{transition:stroke-dashoffset .5s cubic-bezier(.34,1.2,.64,1)}
   .vc-gauge .g-set{stroke:#0f172a;stroke-width:1.6;opacity:.45}
   .vc-gauge .g-needle{stroke:#dc2626;stroke-width:1.9;stroke-linecap:round;
@@ -255,25 +261,28 @@
 
   .vc-readout{flex:1 1 auto;min-width:0}
   /* small LCD plate — the drive's own display, on the card */
-  .vc-lcd{position:relative;background:#141c25;border:1px solid #0a0f14;border-radius:7px;
+  /* the drive's own display: a classic pale-green backlit LCD, not a black slab */
+  .vc-lcd{position:relative;border-radius:8px;
+    background:linear-gradient(180deg,#e9f2e7,#d6e4d4);
+    border:1px solid #a3b6a4;
     padding:6px 9px;font-family:'JetBrains Mono',monospace;
-    box-shadow:inset 0 1px 6px rgba(0,0,0,.45)}
+    box-shadow:inset 0 1px 4px rgba(31,51,38,.18),inset 0 0 0 1px rgba(255,255,255,.35)}
   .vc-live-dot{position:absolute;top:6px;right:7px;width:5px;height:5px;border-radius:50%;
-    background:#334155}
-  .vc-live-dot.on{background:#34d399;box-shadow:0 0 5px #34d399;
+    background:#94a3b8}
+  .vc-live-dot.on{background:#16a34a;box-shadow:0 0 5px #16a34a;
     animation:vcLiveBlink 1.6s ease-in-out infinite}
   @keyframes vcLiveBlink{0%,100%{opacity:1}50%{opacity:.3}}
   .vc-lcd-watermark{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-    font-size:.72rem;font-weight:800;letter-spacing:.24em;color:#3a4a56;
-    background:rgba(20,28,37,.55);border-radius:6px;pointer-events:none}
-  .lcd-line{display:flex;align-items:baseline;gap:5px;color:#6ff0d8}
+    font-size:.72rem;font-weight:800;letter-spacing:.24em;color:#5c7266;
+    background:rgba(226,236,224,.68);border-radius:7px;pointer-events:none}
+  .lcd-line{display:flex;align-items:baseline;gap:5px;color:#1f3527}
   .lcd-line.small{margin-top:2px}
-  .lcd-line .ll-n{font-size:.55rem;letter-spacing:.14em;color:#a8c4c8;
+  .lcd-line .ll-n{font-size:.55rem;letter-spacing:.14em;color:#54695c;
     font-weight:800;width:46px;flex:none}
   .lcd-line .ll-v{font-size:1.05rem;font-weight:800;margin-left:auto;
-    font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-  .lcd-line.small .ll-v{font-size:.84rem;color:#b8f0e8}
-  .lcd-line .ll-u{font-size:.6rem;color:#a8c4c8;font-weight:800;width:26px;text-align:right}
+    font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:#12331f}
+  .lcd-line.small .ll-v{font-size:.84rem;color:#24402c}
+  .lcd-line .ll-u{font-size:.6rem;color:#54695c;font-weight:800;width:26px;text-align:right}
   .vc-load{height:4px;border-radius:99px;background:#e8edf4;margin:8px 0 4px;overflow:hidden}
   .vc-load span{display:block;height:100%;border-radius:99px;
     transition:width .55s cubic-bezier(.4,0,.2,1)}
@@ -284,12 +293,34 @@
 
   /* ── Metric foot ───────────────────────────────────────────── */
   .vc-metrics{
-    flex:none;display:grid;grid-template-columns:repeat(4,1fr);
-    border-top:1px solid var(--c-border,var(--line));
-    background:var(--c-metricbg,#f8fafc);
+    flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
+    padding:8px 10px 10px;background:#fff;
+    border-top:1px solid #94a3b8;
   }
-  .vfd-metric{padding:8px 4px;text-align:center;border-left:1px solid var(--c-border,var(--line))}
-  .vfd-metric:first-child{border-left:0}
+  .vfd-metric{padding:7px 4px 8px;text-align:center;border-radius:9px;
+    background:linear-gradient(180deg,#ffffff,#f2f6fb);
+    border:1px solid #c9d4e0}
+  /* each measurement keeps its own signal colour — a spec plate with life */
+  .vfd-metric.m-power{background:linear-gradient(180deg,#ecfdf5,#d8f3e6);border-color:#6ee7b7}
+  .vfd-metric.m-power .l{color:#047857}
+  .vfd-metric.m-power .v{color:#047857}
+  .vfd-metric.m-power .u{color:#047857;opacity:.7}
+  .vfd-metric.m-volt {background:linear-gradient(180deg,#eff6ff,#dbeafe);border-color:#93c5fd}
+  .vfd-metric.m-volt .l{color:#1d4ed8}
+  .vfd-metric.m-volt .v{color:#1e40af}
+  .vfd-metric.m-volt .u{color:#1d4ed8;opacity:.7}
+  .vfd-metric.m-dc   {background:linear-gradient(180deg,#ecfeff,#cffafe);border-color:#67e8f9}
+  .vfd-metric.m-dc .l{color:#0e7490}
+  .vfd-metric.m-dc .v{color:#0e7490}
+  .vfd-metric.m-dc .u{color:#0e7490;opacity:.7}
+  .vfd-metric.m-temp{background:linear-gradient(180deg,#fffbeb,#fef3c7);border-color:#fcd34d}
+  .vfd-metric.m-temp .l{color:#b45309}
+  .vfd-metric.m-temp .v{color:#b45309}
+  .vfd-metric.m-temp .u{color:#b45309;opacity:.7}
+  /* cooling fins — the vent grille strip that reads "inverter" */
+  .vc-fins{flex:none;height:8px;margin:0 15px 8px;border-radius:3px;
+    border:1px solid rgba(148,163,184,.30);
+    background:repeating-linear-gradient(90deg,rgba(71,85,105,.13) 0 2px,transparent 2px 7px)}
   .vfd-metric .l{display:block;color:var(--c-label,#8b95a7);font-size:.55rem;
     text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px;font-weight:700}
   .vfd-metric .v{font-family:'JetBrains Mono',monospace;font-weight:800;

@@ -32,14 +32,14 @@
     const rings = segs.map(sg => {
       const len = (sg.n / total) * C;
       const el = `<circle cx="34" cy="34" r="26" fill="none" stroke="${sg.c}"
-        stroke-width="9" stroke-dasharray="${len - 1.5} ${C - len + 1.5}"
+        stroke-width="7" stroke-dasharray="${len - 1.5} ${C - len + 1.5}"
         stroke-dashoffset="${-off}" transform="rotate(-90 34 34)"/>`;
       off += len;
       return el;
     }).join("");
     return `<div class="dc-donut">
       <svg viewBox="0 0 68 68">
-        <circle cx="34" cy="34" r="26" fill="none" stroke="#eef2f7" stroke-width="9"/>
+        <circle cx="34" cy="34" r="26" fill="none" stroke="#e6ebf2" stroke-width="7"/>
         ${rings}
       </svg>
       <div class="dc-donut-txt"><span>${d.total}</span><i>drives</i></div>
@@ -54,7 +54,9 @@
   // A count that takes you straight to those drives.
   function count(d, label, value, state, colour) {
     const url = `/vfd_monitor?department=${encodeURIComponent(d.department)}&state=${state}`;
-    return `<button class="dc-count" onclick="goState(event,'${url.replace(/'/g, "\\'")}')"
+    // Stopped / Faulted / Offline blink while their count is non-zero.
+    const blink = (state !== "run" && Number(value) > 0) ? " blink" : "";
+    return `<button class="dc-count st-${state}${blink}" onclick="showStateDrives(event,'${esc(d.department).replace(/'/g, "\\'")}','${state}','${url.replace(/'/g, "\\'")}')"
               title="Show ${label.toLowerCase()} drives in ${esc(d.department)}">
         <span class="c">${label}</span>
         <span class="n" style="color:${colour}">${value}</span>
@@ -90,24 +92,19 @@
 
   function cardInner(d) {
     const hasFault = d.faulted > 0;
+    const allOff   = d.total > 0 && d.offline === d.total;
 
-    // Load bars are relative to this department's own peak, so each card shows
-    // how hard it is working against its own normal.
-    const pk = (window._deptPeak = window._deptPeak || {});
-    const p = pk[d.department] = {
-      kw:  Math.max(d.kw,  (pk[d.department] || {}).kw  || 0, 1),
-      amp: Math.max(d.amp, (pk[d.department] || {}).amp || 0, 1),
-    };
-    const kwPct  = Math.min(100, (d.kw  / p.kw)  * 100);
-    const ampPct = Math.min(100, (d.amp / p.amp) * 100);
-    const pill = hasFault ? `${d.faulted} FAULT${d.faulted > 1 ? "S" : ""}`
-                          : (d.total > 0 && d.offline === d.total ? "ALL OFFLINE" : `${d.running} RUNNING`);
+    // The one thing an operator reads first: the department's state.
+    const chip = hasFault
+      ? `<span class="dc-chip bad"><i></i>${d.faulted} FAULT${d.faulted > 1 ? "S" : ""}</span>`
+      : allOff ? `<span class="dc-chip off"><i></i>OFFLINE</span>`
+               : `<span class="dc-chip ok"><i></i>RUNNING</span>`;
 
     // The fault zone is rendered on every card with a fixed height, so a fault
     // appearing or clearing never changes card height, never re-flows the grid
-    // and never moves the load-trend / counts rows of its neighbours. Only the
-    // top fault is listed (the rest are counted inline) so the strip stays one
-    // line tall — every other fault is still in the alarm popup / alarm log.
+    // and never moves the trend / counts rows of its neighbours. Only the
+    // top fault is listed (the rest are counted inline); every other fault is
+    // still in the alarm popup / alarm log.
     const showFault = hasFault && d.faults.length > 0;
     const faultBlock = `
       <div class="dc-faults${showFault ? "" : " is-clear"}">
@@ -129,58 +126,133 @@
         })() : `<span class="dc-clear">No active faults</span>`}
       </div>`;
 
+    const avail = d.total ? Math.round((d.running / d.total) * 100) : 0;
+
     return `
       <div class="dc-head">
-        <div style="min-width:0">
+        <div class="dc-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 10h.01M9 14h.01M9 18h.01M15 14h.01M15 18h.01"/></svg>
+        </div>
+        <div class="dc-tt">
           <div class="dc-name truncate" title="${esc(d.department)}">${esc(d.department)}</div>
-          <div class="dc-sub">${d.total} drive${d.total === 1 ? "" : "s"}</div>
+          <div class="dc-sub">${d.total} drive${d.total === 1 ? "" : "s"}${d._rank === 1 && d.kw > 0 ? " · top load" : ""}</div>
         </div>
-        ${d._rank === 1 && d.kw > 0 ? '<span class="dc-rank">TOP LOAD</span>' : ""}
-        <span class="dc-pill">${pill}</span>
+        ${chip}
       </div>
 
-      <div class="dc-availbar" title="Running ${d.running} · Stopped ${d.stopped} · Faulted ${d.faulted} · Offline ${d.offline}">
-        ${seg("#0e9f6e", d.running, d.total)}${seg("#94a3b8", d.stopped, d.total)}
-        ${seg("#e02424", d.faulted, d.total)}${seg("#cbd5e1", d.offline, d.total)}
-      </div>
-
-      <div class="dc-body">
-        ${donut(d)}
-        <div class="dc-metrics">
-          <div class="dc-metric">
-            <div class="dc-mrow">
-              <span class="dc-big" style="color:#047857">${num(d.kw, 1)}</span>
-              <span class="dc-unit">kW</span>
-            </div>
-            <div class="dc-bar"><span style="width:${kwPct.toFixed(0)}%;background:#0e9f6e"></span></div>
-            <div class="dc-cap">Total power</div>
-            <div class="dc-share">${d._share != null ? d._share.toFixed(0) + "% of plant" : ""}</div>
-          </div>
-          <div class="dc-metric">
-            <div class="dc-mrow">
-              <span class="dc-big" style="color:#0e7490">${num(d.amp, 1)}</span>
-              <span class="dc-unit">A</span>
-            </div>
-            <div class="dc-bar"><span style="width:${ampPct.toFixed(0)}%;background:#0e7490"></span></div>
-            <div class="dc-cap">Total current</div>
-          </div>
+      <div class="dc-hero">
+        <div class="dc-hero-main">
+          <span class="dc-k">Total power</span>
+          <span class="dc-hero-val"><b>${num(d.kw, 1)}</b><i>kW</i></span>
+          <span class="dc-hero-sub">${d._share != null ? d._share.toFixed(0) + "% of plant load" : ""}</span>
         </div>
+        <div class="dc-hero-side">${donut(d)}</div>
       </div>
 
-      <div class="dc-trend">
-        <span class="dt-l">Load trend</span>
+      <div class="dc-sparkrow">
+        <span class="dc-k">Trend</span>
         ${miniSpark(pushDept(d.department, d.kw), "#0e9f6e")}
+      </div>
+
+      <div class="dc-mid">
+        <div class="dc-mini">
+          <span class="dc-k">Current</span>
+          <span class="dc-mini-val"><b style="color:#0e7490">${num(d.amp, 1)}</b><i>A</i></span>
+        </div>
+        <div class="dc-avail">
+          <span class="dc-k dc-krow">Availability <b class="dc-pct">${avail}%</b></span>
+          <div class="dc-availbar" title="Running ${d.running} · Stopped ${d.stopped} · Faulted ${d.faulted} · Offline ${d.offline}">
+            ${seg("#0e9f6e", d.running, d.total)}${seg("#94a3b8", d.stopped, d.total)}
+            ${seg("#e02424", d.faulted, d.total)}${seg("#cbd5e1", d.offline, d.total)}
+          </div>
+        </div>
       </div>
 
       ${faultBlock}
 
       <div class="dc-counts">
-        ${count(d, "Running", d.running, "run",     "#0e9f6e")}
-        ${count(d, "Stopped", d.stopped, "stop",    "#64748b")}
-        ${count(d, "Faulted", d.faulted, "fault",   d.faulted ? "#e02424" : "#b6c0ce")}
-        ${count(d, "Offline", d.offline, "offline", "#94a3b8")}
+        ${count(d, "Running", d.running, "run",     "#047857")}
+        ${count(d, "Stopped", d.stopped, "stop",    "#475569")}
+        ${count(d, "Faulted", d.faulted, "fault",   d.faulted ? "#b91c1c" : "#94a3b8")}
+        ${count(d, "Offline", d.offline, "offline", "#64748b")}
       </div>`;
   }
+
+  /* All-plants view: a MEDIUM professional card — the full card's
+     identity without its height (no donut, no trend, no fault strip).
+     Power and Current become colour-coded split readouts. Faults appear
+     as an icon+count badge: hovering it lists the alarms in a tooltip,
+     clicking jumps to the alarm log. Status moved into the sub-line as
+     coloured text so it never crowds the department name. */
+  function cardInnerCompact(d) {
+    const hasFault = d.faulted > 0;
+    const allOff   = d.total > 0 && d.offline === d.total;
+    const avail    = d.total ? Math.round((d.running / d.total) * 100) : 0;
+
+    const st = hasFault ? { cls: "bad", txt: `${d.faulted} FAULT${d.faulted > 1 ? "S" : ""}` }
+              : allOff ? { cls: "off", txt: "OFFLINE" }
+                       : { cls: "ok",  txt: "RUNNING" };
+
+    // alarm badge — icon + count; hover shows every alarm as a tooltip
+    let alarmBadge = "";
+    if (d.faults && d.faults.length) {
+      const lines = d.faults.map(f => {
+        let t = `${f.drive} \u2014 ${f.fault}`;
+        if (f.value != null) t += ` ${num(f.value, 1)}`;
+        if (window.faultClockText && f.since)
+          t += `  (${faultClockText(f.since, f.duration_s)})`;
+        return t;
+      }).join("\n");
+      alarmBadge = `<span class="mc-alarm" title="${esc(lines)}"
+        onclick="event.stopPropagation();location.href='/alarms'">\u26a0 ${d.faults.length}</span>`;
+    }
+
+    return `
+      <div class="dc-head">
+        <div class="dc-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 10h.01M9 14h.01M9 18h.01M15 14h.01M15 18h.01"/></svg>
+        </div>
+        <div class="dc-tt">
+          <div class="dc-name truncate" title="${esc(d.department)}">${esc(d.department)}</div>
+          <div class="dc-sub">${d.total} drive${d.total === 1 ? "" : "s"} \u00b7
+            <b class="mc-avail-pct">${avail}% avail</b> \u00b7
+            <span class="mc-st ${st.cls}"><i></i>${st.txt}</span>
+          </div>
+        </div>
+        ${alarmBadge}
+      </div>
+
+      <div class="mc-reads">
+        <div class="mc-read">
+          <span class="dc-k">Total power</span>
+          <span class="mc-val"><b>${num(d.kw, 1)}</b><i>kW</i></span>
+        </div>
+        <div class="mc-read mc-current">
+          <span class="dc-k">Current</span>
+          <span class="mc-val"><b>${num(d.amp, 1)}</b><i>A</i></span>
+        </div>
+      </div>
+
+      <div class="mc-avail">
+        <span class="dc-k dc-krow">Availability <b class="dc-pct">${avail}%</b></span>
+        <div class="dc-availbar" title="Running ${d.running} \u00b7 Stopped ${d.stopped} \u00b7 Faulted ${d.faulted} \u00b7 Offline ${d.offline}">
+          ${seg("#0e9f6e", d.running, d.total)}${seg("#94a3b8", d.stopped, d.total)}
+          ${seg("#e02424", d.faulted, d.total)}${seg("#cbd5e1", d.offline, d.total)}
+        </div>
+      </div>
+
+      <div class="dc-counts">
+        ${count(d, "Running", d.running, "run", "#047857")}
+        ${count(d, "Stopped", d.stopped, "stop", "#475569")}
+        ${count(d, "Faulted", d.faulted, "fault", d.faulted ? "#b91c1c" : "#94a3b8")}
+        ${count(d, "Offline", d.offline, "offline", "#64748b")}
+      </div>`;
+  }
+
+  // which card to build depends only on the plant filter
+  const cardBody = d => (!PLANT_SEL ? cardInnerCompact(d) : cardInner(d));
 
   function cardClass(d) {
     const hasFault = d.faulted > 0;
@@ -191,7 +263,7 @@
   function card(d) {
     return `<div class="${cardClass(d)}" data-dept="${esc(d.department)}"
                  onclick="openDept('${esc(d.department).replace(/'/g, "\\'")}')"
-                 title="Open ${esc(d.department)}">${cardInner(d)}</div>`;
+                 title="Open ${esc(d.department)}">${cardBody(d)}</div>`;
   }
 
   // Refresh an already-rendered card without touching the DOM node itself —
@@ -203,7 +275,7 @@
   function updateDeptCard(el, d) {
     const cls = cardClass(d);
     if (el.className !== cls) el.className = cls;
-    el.innerHTML = cardInner(d);
+    el.innerHTML = cardBody(d);
   }
 
   window.openDept = function (name) {
@@ -225,6 +297,9 @@
     const rows = DEPTS.filter(d => !q || String(d.department).toLowerCase().includes(q));
     const grid = document.getElementById("deptGrid");
     const empty = document.getElementById("deptEmpty");
+    // All-plants view → many departments → compact cards (no scroll-fest).
+    // One selected plant → the full, detailed cards.
+    if (grid) grid.classList.toggle("compact", !PLANT_SEL);
     if (!DEPTS.length) {
       grid.dataset.sig = "";
       if (PLANT_SEL) {
@@ -252,7 +327,7 @@
     // Same departments, same order as last time? Refresh each card's numbers
     // in place instead of tearing the grid down and rebuilding it — that was
     // replaying every card's entrance animation once a second.
-    const sig = rows.map(d => d.department).join("\u0001");
+    const sig = (PLANT_SEL ? "full|" : "compact|") + rows.map(d => d.department).join("\u0001");
     if (!ARRANGING && grid.dataset.sig === sig && grid.children.length === rows.length) {
       rows.forEach((d, i) => {
         const el = grid.children[i];
@@ -357,13 +432,15 @@
     try {
       const j = await fetch("/api/departments/vfd-summary", { cache: "no-store" })
         .then(r => r.json());
-      // Only the departments of the selected plant are on screen; totals,
-      // fault strip and hero all follow that subset.
-      DEPTS = (j.departments || []).filter(inSelPlant);
+      // Cards follow the selected plant; the Plant Overview band is the
+      // user's WHOLE assigned scope on every page (never narrowed by the
+      // plant filter), so operators always see the full picture up top.
+      const rows = j.departments || [];
+      DEPTS = rows.filter(inSelPlant);
       CAN_EDIT = !!j.can_edit;
       if (!window._deptOrder) window._deptOrder = (j.order || []).slice();
       const totals = sumTotals(DEPTS);
-      setTotals(totals);
+      setTotals(sumTotals(rows));
       if (CAN_EDIT) {
         const w = document.getElementById("arrangeWrap");
         if (w) w.classList.remove("hidden");
@@ -443,9 +520,8 @@
     // start fresh so the sparklines don't mix two plants together.
     PH.kw = []; PH.amp = []; PH.peakKw = 0; PH.peakAmp = 0;
     renderPlantBar();
-    // Keep the shared alarm button's count scoped to the same plant.
-    if (window.setAlarmBarScope)
-      setAlarmBarScope(PLANT_SEL, plantName(PLANT_SEL), DEPT_PLANT);
+    // NOTE: the alarm button/band keeps the USER's full assigned scope on
+    // every page — it is not narrowed by this page's plant filter.
     poll();
   };
 
@@ -473,8 +549,6 @@
     if (sel && !PLANTS.some(p => String(p.id) === String(sel))) sel = "";
     PLANT_SEL = sel;
     renderPlantBar();
-    if (window.setAlarmBarScope)
-      setAlarmBarScope(PLANT_SEL, plantName(PLANT_SEL), DEPT_PLANT);
   }
 
   /* ---- drag to reorder ---------------------------------------- */
@@ -555,6 +629,94 @@
       }
     } catch (e) { typeof toast !== "undefined" && toast("Could not save order", "error"); }
   };
+
+  /* ---- state drill-down popup (count tiles) ---------------------- */
+  const SD = {
+    run:     { label: "Running", cls: "run" },
+    stop:    { label: "Stopped",  cls: "stop" },
+    fault:   { label: "Faulted",  cls: "fault" },
+    offline: { label: "Offline",  cls: "offline" },
+  };
+
+  window.closeStatePanel = function () {
+    const p = document.getElementById("statePanel");
+    if (p) p.classList.remove("open");
+  };
+
+  window.showStateDrives = async function (e, dept, state, url) {
+    if (e) e.stopPropagation();               // don't trigger the card click too
+    if (ARRANGING) return;
+    const meta = SD[state] || SD.run;
+    const panel = document.getElementById("statePanel");
+    if (!panel) return;
+
+    // chrome: title, scope, icon, footer link
+    const t = document.getElementById("stateTitle");
+    if (t) t.textContent = meta.label + " drives";
+    const sc = document.getElementById("stateScope");
+    if (sc) sc.textContent = dept || "—";
+    const ic = document.getElementById("stateIcon");
+    if (ic) ic.className = "sd-icon " + meta.cls;
+    const cs = document.getElementById("stateCount");
+    if (cs) cs.classList.toggle("bad", state === "fault");
+    const oa = document.getElementById("stateOpenAll");
+    if (oa && url) oa.href = url;
+    panel.classList.add("open");
+
+    const list = document.getElementById("stateList");
+    if (list) list.innerHTML = `<div class="ap-empty">
+      <span class="ap-ok" style="background:#f1f5f9;border-color:var(--line)">…</span>
+      <b>Loading drives…</b><span>&nbsp;</span></div>`;
+
+    let rows = [];
+    try {
+      const j = await fetch("/api/vfd/live", { cache: "no-store" }).then(r => r.json());
+      rows = (j.drives || []).filter(d =>
+        String(d.department) === String(dept) && String(d.state) === String(state));
+    } catch (err) { /* keep empty */ }
+
+    const ct = document.getElementById("stateCountTxt");
+    if (ct) ct.textContent = String(rows.length);
+    if (!rows.length) {
+      if (list) list.innerHTML = `<div class="ap-empty"><span class="ap-ok">✓</span>
+        <b>No ${meta.label.toLowerCase()} drives</b>
+        <span>${esc(dept)} — nothing needs attention right now.</span></div>`;
+      return;
+    }
+    if (list) list.innerHTML = rows.map(d => `
+      <div class="sd-row" onclick="location.href='/device/${Number(d.id)}'"
+           title="Open ${esc(d.name)}">
+        <span class="sd-dot ${meta.cls}"></span>
+        <span class="sd-main">
+          <span class="sd-name">${esc(d.name)}</span>
+          <span class="sd-sub">${d.plant ? esc(d.plant) + " · " : ""}${esc(d.department)}${d.alarm ? " · " + esc(d.alarm) : ""}</span>
+        </span>
+        <span class="sd-val">${num(d.power, 1)} kW<i>${num(d.outfreq, 1)} Hz</i></span>
+      </div>`).join("");
+  };
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape") closeStatePanel();
+  });
+
+  /* Blink the Stopped / Faulted / Offline tiles while their count is
+     non-zero: 0.5s normal tint, then a 0.05s solid flash. The card contents
+     are rebuilt every second, so a CSS animation would restart before ever
+     completing a cycle — one interval toggles a class on whatever tiles
+     currently exist, which survives those rebuilds. */
+  (function () {
+    // NOTE: no prefers-reduced-motion guard here — this blink is an operator
+    // alarm indication, not decoration. Machines with Windows "animation
+    // effects" OFF (or any reduce-motion setting) must still see it, which
+    // is exactly why the earlier guard made blinking work on some PCs and
+    // silently not on others.
+    setInterval(() => {
+      const tiles = document.querySelectorAll("#deptGrid .dc-count.blink");
+      if (!tiles.length) return;
+      tiles.forEach(el => el.classList.add("blink-on"));
+      setTimeout(() => tiles.forEach(el => el.classList.remove("blink-on")), 500);
+    }, 1000);
+  })();
 
   window.deptInit = function () {
     // Plant list first so the very first poll is already filtered.

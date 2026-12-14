@@ -500,39 +500,52 @@ select.inp option{background:#fff;color:var(--txt)}
    (departments list, department detail, device detail)
    ================================================================ */
 
-/* ---- Department overview tiles ---------------------------------- */
+/* ---- Department tiles — professional instrument-panel cards ------ */
 .dept-tile{
-  position:relative;
-  background:linear-gradient(160deg,#f1f5f9 0%,#ffffff 100%);
-  border:1px solid #e2e8f0;
-  border-radius:14px;
+  position:relative;background:#fff;
+  border:1px solid var(--line);
+  border-radius:16px;
   padding:16px 16px 14px;
   min-height:var(--dept-card-minh,168px);
   display:flex;flex-direction:column;
-  transition:transform .16s cubic-bezier(.4,0,.2,1),
-             border-color .16s, box-shadow .16s;
+  box-shadow:0 1px 2px rgba(15,23,42,.05),0 10px 26px -14px rgba(15,23,42,.14);
+  transition:transform .18s cubic-bezier(.4,0,.2,1),
+             border-color .18s, box-shadow .18s;
   overflow:hidden;
+  animation:dtCardIn .32s cubic-bezier(.4,0,.2,1) both;
 }
-.dept-tile::before{           /* top accent hairline in the dept colour */
-  content:'';position:absolute;left:0;top:0;right:0;height:2px;
-  background:var(--tile-accent,#f59e0b);opacity:.85;
+@keyframes dtCardIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.dept-tile::before{           /* accent rail along the top, fading out */
+  content:'';position:absolute;left:0;top:0;right:0;height:3px;
+  background:linear-gradient(90deg,var(--tile-accent,#f59e0b),
+    color-mix(in srgb,var(--tile-accent,#f59e0b) 22%,transparent) 84%);
 }
 .dept-tile:hover{
-  transform:translateY(-3px);
-  border-color:var(--tile-accent,#f59e0b);
-  box-shadow:0 12px 30px -12px rgba(0,0,0,.8),
-             0 0 0 1px var(--tile-accent,#f59e0b)33;
+  transform:translateY(-4px);
+  border-color:color-mix(in srgb,var(--tile-accent,#f59e0b) 42%,var(--line));
+  box-shadow:0 20px 34px -16px rgba(15,23,42,.24),
+             0 0 0 3px color-mix(in srgb,var(--tile-accent,#f59e0b) 13%,transparent);
 }
-.dept-tile .dt-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:2px}
-.dept-tile .dt-name{font-weight:700;letter-spacing:.01em;line-height:1.2;
-  color:#0f172a;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dept-tile .dt-desc{color:#64748b;font-size:11px;margin-top:2px;
+.dept-tile .dt-head{display:flex;align-items:center;gap:10px}
+.dt-ico{width:38px;height:38px;border-radius:11px;flex:none;
+  display:grid;place-items:center;
+  background:color-mix(in srgb,var(--tile-accent,#f59e0b) 12%,#fff);
+  border:1px solid color-mix(in srgb,var(--tile-accent,#f59e0b) 34%,transparent);
+  color:var(--tile-accent,#b45309)}
+.dt-ico svg{width:19px;height:19px;display:block}
+.dept-tile .dt-tt{min-width:0;flex:1}
+.dept-tile .dt-name{font-weight:800;letter-spacing:-.012em;line-height:1.25;
+  color:var(--txt);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dept-tile .dt-desc{color:var(--txt-muted);font-size:11.5px;margin-top:2px;font-weight:600;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* status LED */
-.dt-led{width:9px;height:9px;border-radius:50%;flex:none;margin-top:4px;
-  background:#3f4756;box-shadow:0 0 0 3px rgba(63,71,86,.18)}
-.dt-led.on{background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.22);
-  animation:dtpulse 2.4s ease-in-out infinite}
+/* status chip */
+.dt-chip{flex:none;display:inline-flex;align-items:center;gap:6px;
+  padding:4px 9px;border-radius:999px;font-size:.6rem;font-weight:800;
+  letter-spacing:.08em;text-transform:uppercase;color:#64748b;
+  background:#f1f5f9;border:1px solid var(--line)}
+.dt-chip i{width:7px;height:7px;border-radius:50%;background:#94a3b8;flex:none}
+.dt-chip.on{color:#047857;background:#ecfdf5;border-color:#a7f3d0}
+.dt-chip.on i{background:#059669;animation:dtpulse 2.4s ease-in-out infinite}
 @keyframes dtpulse{0%,100%{box-shadow:0 0 0 3px rgba(52,211,153,.22)}
   50%{box-shadow:0 0 0 5px rgba(52,211,153,.05)}}
 
@@ -552,22 +565,49 @@ select.inp option{background:#fff;color:var(--txt)}
 .dept-tile .dt-power .u{font-size:11px;color:#64748b;font-weight:600;
   text-transform:uppercase;letter-spacing:.1em;margin-top:5px}
 
-/* online meter bar */
-.dt-online{margin:8px 0 12px}
-.dt-online .row{display:flex;align-items:center;justify-content:space-between;
-  font-size:10.5px;color:#8792a5;margin-bottom:5px;
-  text-transform:uppercase;letter-spacing:.08em;font-weight:600}
-.dt-online .track{height:4px;border-radius:3px;background:#e2e8f0;overflow:hidden}
-.dt-online .fill{height:100%;border-radius:3px;background:var(--tile-accent,#34d399);
-  transition:width .4s ease}
+/* power readout + drives-online counter */
+.dept-tile .dt-power{display:flex;align-items:flex-end;justify-content:space-between;
+  gap:10px;margin:14px 0 4px}
+.dept-tile .dt-power .cap{font-size:.6rem;font-weight:800;letter-spacing:.12em;
+  text-transform:uppercase;color:#8b95a7;margin-bottom:5px}
+.dept-tile .dt-power .vwrap{display:flex;align-items:baseline;gap:4px}
+.dept-tile .dt-power .v{font-family:'JetBrains Mono',monospace;font-weight:800;
+  font-size:30px;line-height:1;color:var(--tile-accent,#f59e0b);
+  font-variant-numeric:tabular-nums}
+.dept-tile .dt-power .u{font-size:.68rem;font-weight:800;color:#8b95a7}
+.dept-tile .dt-count{text-align:right;flex:none}
+.dept-tile .dt-count .n{font-family:'JetBrains Mono',monospace;font-weight:800;
+  font-size:1.05rem;color:var(--txt);font-variant-numeric:tabular-nums;line-height:1}
+.dept-tile .dt-count .n i{font-style:normal;color:#94a3b8;font-size:.8rem}
+.dept-tile .dt-count .c{display:block;font-size:.55rem;font-weight:800;
+  letter-spacing:.1em;text-transform:uppercase;color:#8b95a7;margin-top:4px}
 
+/* availability meter */
+.dt-online{margin:10px 0 12px}
+.dt-online .row{display:flex;align-items:center;justify-content:space-between;
+  font-size:10.5px;color:#8792a5;margin-bottom:6px;
+  text-transform:uppercase;letter-spacing:.08em;font-weight:700}
+.dt-online .pct{font-family:'JetBrains Mono',monospace;font-weight:800;
+  color:var(--tile-accent,#b45309)}
+.dt-online .track{height:6px;border-radius:99px;background:#e8edf4;overflow:hidden;
+  box-shadow:inset 0 1px 2px rgba(15,23,42,.07)}
+.dt-online .fill{height:100%;border-radius:99px;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--tile-accent,#f59e0b) 55%,#fff),var(--tile-accent,#f59e0b));
+  transition:width .45s cubic-bezier(.4,0,.2,1)}
+
+/* action row */
 .dt-actions{display:flex;gap:6px;margin-top:auto}
-.dt-btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:4px;
-  font-size:11px;font-weight:600;padding:7px 8px;border-radius:8px;
+.dt-btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  font-size:11.5px;font-weight:700;padding:8px 10px;border-radius:9px;
   border:1px solid var(--line);background:#fff;color:var(--txt-dim);cursor:pointer;
   transition:.14s;text-decoration:none}
-.dt-btn:hover{border-color:var(--tile-accent,#d97706);color:var(--txt);background:#f4f6fa}
-.dt-btn.icon{flex:0 0 auto;padding:7px 9px}
+.dt-btn:hover{border-color:var(--tile-accent,#d97706);color:var(--txt);background:#f6f8fb}
+.dt-btn.icon{flex:0 0 auto;padding:8px 10px}
+.dt-btn.primary{background:color-mix(in srgb,var(--tile-accent,#f59e0b) 11%,#fff);
+  border-color:color-mix(in srgb,var(--tile-accent,#f59e0b) 34%,transparent);
+  color:color-mix(in srgb,var(--tile-accent,#b45309) 78%,#0f172a)}
+.dt-btn.primary:hover{background:color-mix(in srgb,var(--tile-accent,#f59e0b) 18%,#fff)}
+.dt-btn.danger:hover{border-color:#fca5a5;color:#b91c1c;background:#fef2f2}
 
 /* ---- Department / device detail: section-header cards ----------- */
 .inst-panel{

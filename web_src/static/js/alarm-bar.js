@@ -100,6 +100,12 @@
       btn.title = n ? `${n} active alarm${n === 1 ? "" : "s"}` : "No active alarms";
     }
     if (cnt) cnt.textContent = n;
+    // Plant-overview bands (gv + dashboard) show the same scoped count.
+    document.querySelectorAll(".ph-alarmv").forEach(el => {
+      el.textContent = n;
+      const cell = el.closest(".ph-count");
+      if (cell) cell.classList.toggle("bad", n > 0);
+    });
     if (panelOpen) renderPanel();
   }
   window.refreshAlarmBar = refresh;

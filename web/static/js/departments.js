@@ -5,8 +5,8 @@ let _editDeptId = null, _linkDeptId = null, _allDevices = [];
 /* ── Department-card theme + ordering (admin) ─────────────────────── */
 const _DEPT_THEME_KEYS = ['bg','title','power','desc','label','online','titleSize','valueSize','labelSize','radius'];
 let _deptTheme = {
-  bg:'', title:'#ffffff', power:'', desc:'#94a3b8', label:'#94a3b8',
-  online:'#34d399', titleSize:'14', valueSize:'30', labelSize:'11', radius:'12'
+  bg:'', title:'', power:'', desc:'', label:'', online:'',
+  titleSize:'', valueSize:'', labelSize:'', radius:'16'
 };
 let _deptOrder = [];          // saved department-tile order (ids)
 let _deptArrangeMode = false; // admin drag-reorder in progress
@@ -71,6 +71,13 @@ async function loadCards() {
   }
 
   const T = _deptTheme;
+  // Admin theme values are applied ONLY when actually set, so the default
+  // (professional) look below comes from the stylesheet, not inline colors.
+  const stName   = `${T.title?`color:${T.title};`:''}${T.titleSize?`font-size:${T.titleSize}px;`:''}`;
+  const stDesc   = T.desc ? `color:${T.desc};` : '';
+  const stLabel  = `${T.label?`color:${T.label};`:''}${T.labelSize?`font-size:${T.labelSize}px;`:''}`;
+  const stVal    = T.valueSize ? `font-size:${T.valueSize}px;` : '';
+  const stOnline = T.online ? `color:${T.online};` : '';
   const html = depts.map((d,i) => {
     const l = liveMap[parseInt(d.id)] || {};
     const clr = COLORS[i%COLORS.length];
@@ -80,36 +87,49 @@ async function loadCards() {
     const pct = cnt>0 ? Math.round(onl/cnt*100) : 0;
     const accent = (T.power && T.power!=='') ? T.power : clr;
     const bg  = T.bg ? `background:${T.bg};` : '';
-    const rad = (T.radius!=null) ? `border-radius:${T.radius}px;` : '';
+    const rad = (T.radius && T.radius!=='') ? `border-radius:${T.radius}px;` : '';
+    const nm  = (d.name||'').replace(/"/g,'&quot;');
     return `
     <div class="dept-tile" data-id="${d.id}"
          style="--tile-accent:${accent};${bg}${rad}min-height:var(--dept-card-minh,168px)">
       <div class="dt-head">
-        <div style="min-width:0">
-          <div class="dt-name" style="color:${T.title||'#f1f5f9'};font-size:${T.titleSize?T.titleSize+'px':''}">${d.name}</div>
-          <div class="dt-desc" style="color:${T.desc||'#64748b'}">${d.description||'—'}</div>
+        <div class="dt-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l7-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 10h.01M9 14h.01M9 18h.01M15 14h.01M15 18h.01"/></svg>
         </div>
-        <span class="dt-led ${onl>0?'on':''}" title="${onl>0?'Online':'Offline'}"></span>
+        <div class="dt-tt">
+          <div class="dt-name" style="${stName}" title="${nm}">${d.name}</div>
+          <div class="dt-desc" style="${stDesc}">${d.description||'—'}</div>
+        </div>
+        <span class="dt-chip ${onl>0?'on':''}"><i></i>${onl>0?'Online':'Offline'}</span>
       </div>
 
       <div class="dt-power">
-        <div class="v" style="color:${accent};font-size:${T.valueSize?T.valueSize+'px':''}">${kw}</div>
-        <div class="u" style="color:${T.label||'#7c8698'}">Active Power · kW</div>
+        <div>
+          <div class="cap" style="${stLabel}">Active power</div>
+          <div class="vwrap">
+            <span class="v" style="color:${accent};${stVal}">${kw}</span><span class="u">kW</span>
+          </div>
+        </div>
+        <div class="dt-count">
+          <div class="n" style="${stOnline}">${onl}<i>/${cnt}</i></div>
+          <span class="c" style="${stLabel}">drives online</span>
+        </div>
       </div>
 
       <div class="dt-online">
-        <div class="row" style="color:${T.label||'#8792a5'}">
-          <span>Drives online</span><span style="color:${onl>0?accent:'#64748b'}">${onl} / ${cnt}</span>
+        <div class="row" style="${stLabel}">
+          <span>Availability</span><span class="pct">${pct}%</span>
         </div>
         <div class="track"><div class="fill" style="width:${pct}%;background:${accent}"></div></div>
       </div>
 
       <div class="dt-actions">
-        <a href="/department/${d.id}" class="dt-btn">📋 Devices</a>
+        <a href="/department/${d.id}" class="dt-btn primary">Open →</a>
         ${_canEdit ? `
-        <button onclick="openLinkModal(${d.id},'${(d.name||'').replace(/'/g,"\\'")}')" class="dt-btn">🔗 Link</button>
+        <button onclick="openLinkModal(${d.id},'${(d.name||'').replace(/'/g,"\\'")}')" class="dt-btn" title="Link drives">🔗</button>
         <button onclick="openEditDept(${d.id})" class="dt-btn icon" title="Edit">✏</button>
-        <button onclick="delDept(${d.id})" class="dt-btn icon" title="Delete">✕</button>
+        <button onclick="delDept(${d.id})" class="dt-btn icon danger" title="Delete">✕</button>
         ` : ''}
       </div>
     </div>`;

@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "3.0",
-  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=3.0",
-  "notes": "Hub Solar pattern: local loopback pages + proxied API"
+  "versionCode": 14,
+  "versionName": "3.1",
+  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=3.1",
+  "notes": "Refresh web pages from latest vfd-scada-monitor repo"
 }

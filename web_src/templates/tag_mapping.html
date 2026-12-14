@@ -397,6 +397,29 @@
   .tc-copy:hover{border-color:#047857;color:#047857}
   .tc-edit:hover{border-color:#b45309;color:#b45309}
   .tc-del:hover{border-color:#dc2626;color:#dc2626;background:#fef2f2}
+
+  /* ── Light-theme fixes ──────────────────────────────────────────────
+     This page was originally styled for the old DARK theme, so labels used
+     .text-white and the alarm target used .text-amber-300 — on today's
+     white panels both were invisible (target "not showing"). Remap those
+     utility colours to readable light-theme equivalents, page-scoped. */
+  main.content .text-white{color:var(--txt)}
+  main.content .text-amber-300,
+  main.content .text-amber-400{color:#b45309}
+  main.content .text-slate-300{color:#334155}
+  main.content .text-slate-400,
+  main.content .text-slate-500{color:#64748b}
+  main.content .text-slate-600{color:#475569}
+  main.content .border-slate-700{border-color:var(--line)}
+
+  /* alarm target — a proper amber pill instead of a pale-yellow span */
+  .tm-tgt{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;
+    border-radius:999px;background:linear-gradient(180deg,#fffbeb,#fef3c7);
+    border:1px solid #fcd34d;max-width:100%;vertical-align:middle}
+  .tm-tgt b{font-family:'JetBrains Mono',monospace;font-weight:800;color:#92400e;
+    font-size:.74rem;line-height:1;font-variant-numeric:tabular-nums;flex:none}
+  .tm-tgt i{font-style:normal;color:#6b7280;font-size:.66rem;font-weight:700;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 <script>
 const _canEdit={{ 'true' if current_user.role in ['Admin'] else 'false' }};
@@ -425,7 +448,7 @@ function _tgtCell(t){
   if(v===''||v.toLowerCase()==='nan') return '<span class="text-slate-600">—</span>';
   const arrow=String(t.target_cond||'above').startsWith('bel')?'▼':'▲';
   const lbl=(t.alarm_label&&String(t.alarm_label).trim())||((t.name||'')+' '+(String(t.target_cond||'above').startsWith('bel')?'Low':'High'));
-  return `<span class="text-amber-300 mono">${arrow} ${v}</span> <span class="text-slate-500">${lbl}</span>`;
+  return `<span class="tm-tgt" title="Alarm when ${arrow==='▼'?'below':'above'} ${v} — ${lbl}"><b>${arrow} ${v}</b><i>${lbl}</i></span>`;
 }
 function _regTypeBadge(rt){
   rt=(rt||'holding').toLowerCase();

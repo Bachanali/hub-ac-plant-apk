@@ -63,8 +63,8 @@
     offline: '<svg class="si" viewBox="0 0 16 16"><path d="M2 14 14 2M8 2v3M8 11v3M2.5 8h3M10.5 8h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   };
 
-  function metric(label, value, unit) {
-    return `<div class="vfd-metric">
+  function metric(label, value, unit, cls) {
+    return `<div class="vfd-metric ${cls || ""}">
         <span class="l">${label}</span>
         <span class="v">${value}</span> <span class="u">${unit || ""}</span>
       </div>`;
@@ -200,14 +200,17 @@
                  onclick="if(!window._arranging)location.href='/device/${d.id}'"
                  title="Open ${esc(d.name)}">
       <div class="vc-head">
-        <div style="min-width:0">
+        <div class="vc-ico">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+               stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.5" width="12.5" height="9" rx="2.2"/><path d="M16 12h4.5"/><path d="M6.5 16.5v2.2M13.2 16.5v2.2"/><path d="M7 4.5h5"/></svg>
+        </div>
+        <div class="vc-tt">
           <div class="vc-name truncate" title="${esc(d.name)}">${esc(d.name)}</div>
-          <span class="vc-dept-pill" title="${esc(d.plant ? d.plant + " › " : "")}${esc(d.department) || ""}">${d.plant ? "🏭 " + esc(d.plant) + " › " : ""}${esc(d.department) || "\u2014"}</span>
+          <div class="vc-sub" title="${esc(d.plant ? d.plant + " › " : "")}${esc(d.department) || ""}">
+            ${d.plant ? esc(d.plant) + " › " : ""}${esc(d.department) || "\u2014"}<span class="vc-dotsep">·</span>${d.direction || "FWD"}${faultTxt}
+          </div>
         </div>
-        <div class="vc-headright">
-          <span class="vc-chip">${STATE_ICON[st] || ""}<span class="vfd-lamp lamp-${st}"></span>${stLabel}</span>
-          <span class="vc-dir">${d.direction || "FWD"}${faultTxt}</span>
-        </div>
+        <span class="vc-chip"><span class="vfd-lamp lamp-${st}"></span>${stLabel}</span>
       </div>
 
       ${alarmBanner}
@@ -243,11 +246,13 @@
         </div>
       </div>
 
+      <div class="vc-fins" aria-hidden="true"></div>
+
       <div class="vc-metrics">
-        ${metric("Power", num(d.power, 1), "kW")}
-        ${metric("Voltage", num(d.voltage, 0), "V")}
-        ${metric("DC Bus", num(d.dcbus, 0), "V")}
-        ${metric("Temp", num(d.temp, 1), "\u00b0C")}
+        ${metric("Power", num(d.power, 1), "kW", "m-power")}
+        ${metric("Voltage", num(d.voltage, 0), "V", "m-volt")}
+        ${metric("DC Bus", num(d.dcbus, 0), "V", "m-dc")}
+        ${metric("Temp", num(d.temp, 1), "\u00b0C", "m-temp")}
       </div>
     </div>`;
   }
@@ -262,7 +267,7 @@
       el.classList.add("st-" + st);
       const chip = el.querySelector(".vc-chip");
       if (chip) chip.innerHTML =
-        `${STATE_ICON[st] || ""}<span class="vfd-lamp lamp-${st}"></span>${STATE_LABEL[st] || "\u2014"}`;
+        `<span class="vfd-lamp lamp-${st}"></span>${STATE_LABEL[st] || "\u2014"}`;
       const liveDot = el.querySelector(".vc-live-dot");
       if (liveDot) liveDot.classList.toggle("on", st === "run");
       const lcd = el.querySelector(".vc-lcd");
