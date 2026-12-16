@@ -179,12 +179,11 @@
     return t ? ` \u00b7 ${t}` : "";
   }
 
-  // OFFLINE / STOPPED placard — content ghosts behind it (DISABLED keeps
-  // its own OUT-OF-SERVICE placard, FAULT keeps values visible).
+  // OFFLINE placard — content ghosts behind it (DISABLED keeps its own
+  // OUT-OF-SERVICE placard; STOPPED/FAULT keep values visible).
   function stateOverlayHTML(st) {
-    if (st !== "stop" && st !== "offline") return "";
-    const word = st === "offline" ? "OFFLINE" : "STOPPED";
-    return `<div class="vc-state"><span class="vc-st-ico">${STATE_ICON[st] || ""}</span><b>${word}</b></div>`;
+    if (st !== "offline") return "";
+    return `<div class="vc-state"><span class="vc-st-ico">${STATE_ICON[st] || ""}</span><b>OFFLINE</b></div>`;
   }
 
   function card(d) {
@@ -294,11 +293,11 @@
       if (lcd) {
         let wm = lcd.querySelector(".vc-lcd-watermark");
         const stEl = el.querySelector(":scope > .vc-state");
-        const wantSt = (st === "stop" || st === "offline");
+        const wantSt = (st === "offline");
         if (wantSt && !stEl) el.insertAdjacentHTML("beforeend", stateOverlayHTML(st));
         else if (wantSt && stEl) {
           const b = stEl.querySelector("b");
-          if (b) b.textContent = st === "offline" ? "OFFLINE" : "STOPPED";
+          if (b) b.textContent = "OFFLINE";
         } else if (!wantSt && stEl) {
           stEl.remove();
         }

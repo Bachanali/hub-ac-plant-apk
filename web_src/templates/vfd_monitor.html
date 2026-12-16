@@ -162,13 +162,10 @@
   .vfd-card.st-fault   { --st-accent:var(--c-fault,#e02424); --st-soft:#fef2f2 }
   .vfd-card.st-stop    { --st-accent:var(--c-stop,#94a3b8);  --st-soft:#f8fafc }
   .vfd-card.st-offline { --st-accent:#cbd5e1;                --st-soft:#f8fafc }
-  /* OFFLINE / STOPPED: content ghosts, a placard states why */
+  /* OFFLINE: content ghosts, a placard states why (STOPPED stays visible) */
   .vfd-card.st-offline .vc-head,
   .vfd-card.st-offline .vc-primary,
-  .vfd-card.st-offline .vc-metrics,
-  .vfd-card.st-stop .vc-head,
-  .vfd-card.st-stop .vc-primary,
-  .vfd-card.st-stop .vc-metrics{opacity:.14;filter:grayscale(1)}
+  .vfd-card.st-offline .vc-metrics{opacity:.14;filter:grayscale(1)}
   .vc-state{position:absolute;left:14px;right:14px;top:50%;
     transform:translateY(-50%);z-index:2;margin:0;padding:12px 14px;
     border-radius:12px;border:1px solid #cbd5e1;
@@ -182,10 +179,6 @@
     text-transform:uppercase;color:#475569}
   .vfd-card.st-offline .vc-state{border-color:#a9b6c6}
   .vfd-card.st-offline .vc-st-ico{color:#64748b;border:1px solid #94a3b8}
-  .vfd-card.st-stop .vc-state{border-color:#fca5a5}
-  .vfd-card.st-stop .vc-st-ico{color:#ef4444;border:1px solid #f87171;
-    background:#fef2f2}
-  .vfd-card.st-stop .vc-state b{color:#b91c1c}
   /* manually disabled — dashed frame says "switched off on purpose" */
   .vfd-card.st-disabled{--st-accent:#9ca3af;--st-soft:#f1f5f9;
     border-style:dashed;border-color:#b6c0ce}
