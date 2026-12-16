@@ -341,6 +341,13 @@ public class MainActivity extends Activity {
     private Uri pendingInstallUri;
     private ValueCallback<Uri[]> filePathCallback;
     private boolean updateCheckRunning;
+    private final Runnable updatePeriodicCheck = new Runnable() {
+        @Override
+        public void run() {
+            checkForUpdate();
+            handler.postDelayed(this, 120000L);   // every 2 minutes
+        }
+    };
     private AlertDialog updateDialog;
     private ProgressBar updateBar;
     private TextView updateStatusText;
@@ -425,7 +432,8 @@ public class MainActivity extends Activity {
         clearWebDataAlways();
         attemptLoad();
         fadeSplash();
-        handler.postDelayed(this::checkForUpdate, 1200L);   // silent background check
+        handler.postDelayed(this::checkForUpdate, 300L);    // silent background check
+        handler.postDelayed(updatePeriodicCheck, 120000L);  // re-check every 2 minutes
     }
 
     /** Fade the in-activity splash into the branded loading view / dashboard. */
@@ -528,6 +536,7 @@ public class MainActivity extends Activity {
                 pageLoaded = false;
                 loadFailed = false;
                 handler.removeCallbacks(timeoutTask);
+        handler.removeCallbacks(updatePeriodicCheck);
                 // Koi bhi load shuru ho to WebView chhupa do — Chromium error page kabhi na dikhe.
                 webView.setVisibility(View.GONE);
                 if (!errorShown) showLoading();
@@ -1104,8 +1113,8 @@ public class MainActivity extends Activity {
                     String urlString = UPDATE_URLS[(tries - 1) % UPDATE_URLS.length]
                             + "?t=" + System.currentTimeMillis();
                     conn = (HttpURLConnection) new URL(urlString).openConnection();
-                    conn.setConnectTimeout(12000);
-                    conn.setReadTimeout(12000);
+                    conn.setConnectTimeout(6000);
+                    conn.setReadTimeout(6000);
                     conn.setInstanceFollowRedirects(true);
                     conn.setRequestProperty("Accept", "application/vnd.github+json");
                     conn.setRequestProperty("User-Agent", "HubACPlant-App");
@@ -1129,11 +1138,11 @@ public class MainActivity extends Activity {
                     }
                     JSONObject json = new JSONObject(versionJson);
                     int remote = json.optInt("versionCode", 0);
-                    if (remote <= Version.CODE) return;
+                    if (remote <= Version.CODE) { updateCheckRunning = false; return; }
                     final String name = json.optString("versionName", "");
                     final String notes = json.optString("notes", "");
                     final String apk = json.optString("apkUrl", "");
-                    if (apk.isEmpty()) return;
+                    if (apk.isEmpty()) { updateCheckRunning = false; return; }
                     runOnUiThread(() -> showUpdateDialog(name, notes, apk));
                     return;
                 } catch (Exception ignored) {
@@ -1207,15 +1216,15 @@ public class MainActivity extends Activity {
                 HttpURLConnection conn = null;
                 try {
                     conn = (HttpURLConnection) new URL(mirror).openConnection();
-                    conn.setConnectTimeout(30000);
-                    conn.setReadTimeout(60000);
+                    conn.setConnectTimeout(10000);
+                    conn.setReadTimeout(30000);
                     conn.setInstanceFollowRedirects(true);
                     conn.setRequestProperty("User-Agent", "HubACPlant-App");
                     if (conn.getResponseCode() != HttpURLConnection.HTTP_OK) throw new IOException("HTTP");
                     long total = conn.getContentLength();
                     try (InputStream in = new BufferedInputStream(conn.getInputStream());
                          OutputStream out = new FileOutputStream(target)) {
-                        byte[] buf = new byte[64 * 1024];
+                        byte[] buf = new byte[256 * 1024];
                         long soFar = 0;
                         int n;
                         while ((n = in.read(buf)) != -1) {
@@ -1403,7 +1412,9 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         // Mandatory update: check on every launch / every return to the app.
-        handler.postDelayed(this::checkForUpdate, 500L);
+        handler.postDelayed(this::checkForUpdate, 200L);
+        handler.removeCallbacks(updatePeriodicCheck);
+        handler.postDelayed(updatePeriodicCheck, 120000L);
     }
 
     @Override
