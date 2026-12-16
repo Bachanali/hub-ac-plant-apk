@@ -55,7 +55,6 @@ public final class LocalServer {
 
     static {
         PAGE_ROUTES.put("/", "index.html");
-        PAGE_ROUTES.put("/logout", "login.html");
         String[] pageRoutes = {
                 "login", "dept_overview", "dashboard", "departments", "alarms",
                 "vfd_monitor", "devices", "tag_mapping", "datalogging", "reports",

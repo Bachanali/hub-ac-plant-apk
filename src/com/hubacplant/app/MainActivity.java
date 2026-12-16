@@ -34,6 +34,7 @@ import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
 import android.webkit.SslErrorHandler;
 import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -93,6 +94,7 @@ public class MainActivity extends Activity {
     private static final int REQ_STORAGE = 41;
     private static final int REQ_SAVE_DOC = 44;
     private static final int REQ_INSTALL_PERMISSION = 45;
+    private static final int REQ_FILE_CHOOSER = 46;
 
     private static final String[] UPDATE_URLS = {
             "https://api.github.com/repos/Bachanali/hub-ac-plant-apk/contents/version.json",
@@ -337,6 +339,7 @@ public class MainActivity extends Activity {
     private volatile boolean updateDownloading;
     private Uri updateDownloadedUri;
     private Uri pendingInstallUri;
+    private ValueCallback<Uri[]> filePathCallback;
     private boolean updateCheckRunning;
     private AlertDialog updateDialog;
     private ProgressBar updateBar;
@@ -591,6 +594,21 @@ public class MainActivity extends Activity {
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback,
+                                             FileChooserParams params) {
+                // File inputs (logo upload, SLD symbol library, imports) need a native picker.
+                if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+                filePathCallback = callback;
+                try {
+                    startActivityForResult(params.createIntent(), REQ_FILE_CHOOSER);
+                    return true;
+                } catch (Exception e) {
+                    filePathCallback = null;
+                    return false;
+                }
+            }
+
             @Override
             public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
                 new AlertDialog.Builder(MainActivity.this)
@@ -1019,6 +1037,24 @@ public class MainActivity extends Activity {
                     && getPackageManager().canRequestPackageInstalls()) {
                 installApk(pendingInstallUri);
             }
+            return;
+        }
+        if (requestCode == REQ_FILE_CHOOSER) {
+            if (filePathCallback == null) return;
+            Uri[] result = null;
+            if (resultCode == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int count = data.getClipData().getItemCount();
+                    result = new Uri[count];
+                    for (int i = 0; i < count; i++) {
+                        result[i] = data.getClipData().getItemAt(i).getUri();
+                    }
+                } else if (data.getData() != null) {
+                    result = new Uri[]{data.getData()};
+                }
+            }
+            filePathCallback.onReceiveValue(result);
+            filePathCallback = null;
         }
     }
 

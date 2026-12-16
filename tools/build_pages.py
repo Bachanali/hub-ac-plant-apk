@@ -33,6 +33,28 @@ class Stub:
         return ""
 
 
+
+# Fill the server-rendered name/title of a detail page from the list API.
+HEADING_PATCH = """<script>
+(function(){
+  var m = location.pathname.match(/(\\d+)/); if (!m) return;
+  var isDev = location.pathname.indexOf('/device/') === 0;
+  fetch(isDev ? '/api/devices' : '/api/departments')
+    .then(function(r){ return r.json(); })
+    .then(function(list){
+      var it = (list||[]).filter(function(x){ return String(x.id) === m[1]; })[0];
+      if (!it) return;
+      var name = it.name || ('#' + m[1]);
+      document.title = name + ' \u2014 VFD Monitoring';
+      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+      while ((n = w.nextNode())) {
+        if (n.nodeValue === 'Device') n.nodeValue = name;
+        else if (n.nodeValue === 'Department') n.nodeValue = name;
+      }
+    }).catch(function(){});
+})();
+</script>"""
+
 def url_for(endpoint, **kwargs):
     if endpoint == "static":
         return "/static/" + str(kwargs.get("filename", "")).lstrip("/")
@@ -88,10 +110,20 @@ def main():
         "label": "",
     }
 
+    # Detail pages are one local file for every id (/device/12, /dept/3, ...):
+    # take the id from the URL at runtime instead of baking in a stub.
+    id_expr = "parseInt((location.pathname.match(/(\\d+)/)||[])[1]||'1',10)"
+
     for route in ROUTES:
         ctx = dict(common)
         ctx["page"] = route
+        if route == "device_detail":
+            ctx["device_id"] = id_expr
+        if route == "dept_detail":
+            ctx["dept_id"] = id_expr
         html = env.get_template(route + ".html").render(**ctx)
+        if route in ("device_detail", "dept_detail"):
+            html = html.replace("</body>", HEADING_PATCH + "</body>")
         # Local pages handle the session natively; never navigate to /logout
         # over the network (that would show a browser error when offline).
         html = html.replace("window.location.replace('/logout');", "/* offline-safe */;")

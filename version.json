@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "3.2",
-  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=3.2",
-  "notes": "Refresh web pages from latest vfd-scada-monitor repo (2026-12-15)"
+  "versionCode": 16,
+  "versionName": "3.3",
+  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=3.3",
+  "notes": "Fix detail-page ids, file uploads, logout proxy"
 }
