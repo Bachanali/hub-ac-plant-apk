@@ -35,25 +35,61 @@ class Stub:
 
 
 # Fill the server-rendered name/title of a detail page from the list API.
-HEADING_PATCH = """<script>
+HEADING_PATCH = r"""
+<script>
 (function(){
-  var m = location.pathname.match(/(\\d+)/); if (!m) return;
+  var m = location.pathname.match(/(\d+)/); if (!m) return;
+  var id = m[1];
   var isDev = location.pathname.indexOf('/device/') === 0;
-  fetch(isDev ? '/api/devices' : '/api/departments')
-    .then(function(r){ return r.json(); })
-    .then(function(list){
-      var it = (list||[]).filter(function(x){ return String(x.id) === m[1]; })[0];
-      if (!it) return;
-      var name = it.name || ('#' + m[1]);
-      document.title = name + ' \u2014 VFD Monitoring';
-      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
-      while ((n = w.nextNode())) {
-        if (n.nodeValue === 'Device') n.nodeValue = name;
-        else if (n.nodeValue === 'Department') n.nodeValue = name;
+  var endpoint = isDev ? '/api/devices' : '/api/departments';
+  fetch(endpoint).then(function(r){ return r.json(); }).then(function(list){
+    var it = (list||[]).filter(function(x){ return String(x.id) === String(id); })[0];
+    if (!it) return;
+    var name = it.name || ('#' + id);
+    document.title = name + ' \u2014 VFD Monitoring';
+    var h1 = document.querySelector('h1'); if (h1) h1.textContent = name;
+    var plate = document.querySelector('.dop-plate'); if (plate) plate.textContent = name;
+    if (isDev) {
+      var dept = it.department || '';
+      var enc = encodeURIComponent(dept);
+      var back = document.querySelector('a.btn.btn-secondary');
+      if (back) { back.href = '/vfd_monitor?department=' + enc; back.textContent = '\u2190 Back to ' + (dept || 'drives'); }
+      var crumb = document.querySelector('.crumb');
+      if (crumb) {
+        var links = crumb.querySelectorAll('a');
+        if (links.length >= 2) {
+          links[1].href = '/vfd_monitor?department=' + enc;
+          links[1].textContent = dept || 'drives';
+        }
+        // replace trailing "Device" text
+        var nodes = crumb.childNodes;
+        for (var i = nodes.length-1; i >= 0; i--) {
+          if (nodes[i].nodeType === 3 && nodes[i].nodeValue.trim() === 'Device') {
+            nodes[i].nodeValue = ' ' + name;
+          }
+        }
       }
-    }).catch(function(){});
+      var chips = document.querySelectorAll('.np-conn-chip');
+      if (chips.length >= 1 && it.conn_type) chips[0].textContent = it.conn_type;
+      if (chips.length >= 2) chips[1].textContent = it.host || '';
+      if (chips.length >= 3) chips[2].textContent = 'ID ' + (it.slave_id != null ? it.slave_id : '');
+    } else {
+      var crumb = document.querySelector('.crumb');
+      if (crumb) {
+        var nodes = crumb.childNodes;
+        for (var i = nodes.length-1; i >= 0; i--) {
+          if (nodes[i].nodeType === 3 && nodes[i].nodeValue.trim() === 'Department') {
+            nodes[i].nodeValue = ' ' + name;
+          }
+        }
+      }
+    }
+  }).catch(function(){});
 })();
-</script>"""
+</script>
+"""
+
+
 
 def url_for(endpoint, **kwargs):
     if endpoint == "static":
