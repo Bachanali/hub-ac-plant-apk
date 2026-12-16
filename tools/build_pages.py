@@ -47,12 +47,18 @@ ROLE_PATCH = r"""
     window.CURRENT_ROLE = isAdmin ? 'Admin' : 'Viewer';
     window.IS_ADMIN = isAdmin;
     window.canEdit = function(){ return isAdmin; };
+    try { window._canEdit = isAdmin; } catch(e){}
     try { window._canWrite = isAdmin; } catch(e){}
     // hide/show admin-only nav links
     document.querySelectorAll('.nav a').forEach(function(a){
       var href = (a.getAttribute('href')||'').split('?')[0];
       if (adminHrefs.indexOf(href) >= 0) a.style.display = isAdmin ? '' : 'none';
     });
+    // hide arrange / card-theme / admin panels for non-admins
+    ['arrangeBtn','deptArrangeBtn'].forEach(function(id){
+      var el = document.getElementById(id); if (el) el.style.display = isAdmin ? '' : 'none';
+    });
+    document.querySelectorAll('.pb-admin').forEach(function(e){ e.style.display = isAdmin ? '' : 'none'; });
     var badge = document.querySelector('.badge-role');
     if (badge) badge.textContent = isAdmin ? 'Admin' : 'Viewer';
   }
@@ -194,6 +200,8 @@ def main():
         # Default rendered pages assume Admin; neutralise the baked role so a
         # Viewer never sees Admin UI before the runtime probe runs.
         html = html.replace('window.CURRENT_ROLE = "Admin";', 'window.CURRENT_ROLE = "Viewer";')
+        html = html.replace('const _canEdit=true;', 'var _canEdit = true;')
+        html = html.replace('const _canEdit=false;', 'var _canEdit = false;')
         html = html.replace('const IS_ADMIN = true;', 'const IS_ADMIN = false;')
         html = html.replace('window._canWrite = true;', 'window._canWrite = false;')
         if '</head>' in html:
