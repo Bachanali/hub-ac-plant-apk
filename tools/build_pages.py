@@ -41,8 +41,17 @@ ROLE_PATCH = r"""
   // Default to the least-privileged role until the server confirms otherwise.
   window.CURRENT_ROLE = 'Viewer';
   window.IS_ADMIN = false;
-  if (typeof window.canEdit === 'function') {} else { window.canEdit = function(){ return false; }; }
+  window.canEdit = function(){ return false; };
+  try { window._canEdit = false; } catch(e){}
+  try { window._canWrite = false; } catch(e){}
   var adminHrefs = ['/tag_mapping','/email_reports','/usermanagement','/plants'];
+  // Hide admin-only UI immediately (before the probe resolves).
+  adminHrefs.forEach(function(h){ document.querySelectorAll('.nav a').forEach(function(a){
+    if ((a.getAttribute('href')||'').split('?')[0] === h) a.style.display='none';
+  });});
+  ['arrangeBtn','deptArrangeBtn'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; });
+  document.querySelectorAll('.pb-admin').forEach(function(e){ e.style.display='none'; });
+  var badge = document.querySelector('.badge-role'); if (badge) badge.textContent = 'Viewer';
   function applyRole(isAdmin){
     window.CURRENT_ROLE = isAdmin ? 'Admin' : 'Viewer';
     window.IS_ADMIN = isAdmin;
@@ -58,6 +67,7 @@ ROLE_PATCH = r"""
     ['arrangeBtn','deptArrangeBtn'].forEach(function(id){
       var el = document.getElementById(id); if (el) el.style.display = isAdmin ? '' : 'none';
     });
+    document.querySelectorAll('.pb-admin').forEach(function(e){ e.style.display = isAdmin ? '' : 'none'; });
     document.querySelectorAll('.pb-admin').forEach(function(e){ e.style.display = isAdmin ? '' : 'none'; });
     var badge = document.querySelector('.badge-role');
     if (badge) badge.textContent = isAdmin ? 'Admin' : 'Viewer';
