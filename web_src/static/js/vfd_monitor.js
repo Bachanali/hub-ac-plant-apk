@@ -53,7 +53,8 @@
   }
   function num(v, d) { const n = Number(v); return isFinite(n) ? n.toFixed(d) : "—"; }
 
-  const STATE_LABEL = { run: "RUNNING", fault: "FAULT", stop: "STOPPED", offline: "OFFLINE" };
+  const STATE_LABEL = { run: "RUNNING", fault: "FAULT", stop: "STOPPED",
+                        offline: "OFFLINE", disabled: "DISABLED" };
 
   // Small, crisp glyphs for the status chip — consistent across OSes, unlike emoji.
   const STATE_ICON = {
@@ -61,6 +62,7 @@
     fault: '<svg class="si" viewBox="0 0 16 16"><path d="M8 1.6 14.9 13.6H1.1L8 1.6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.3" r=".95" fill="currentColor"/></svg>',
     stop: '<svg class="si" viewBox="0 0 16 16"><rect x="4" y="3.5" width="2.8" height="9" rx="1" fill="currentColor"/><rect x="9.2" y="3.5" width="2.8" height="9" rx="1" fill="currentColor"/></svg>',
     offline: '<svg class="si" viewBox="0 0 16 16"><path d="M2 14 14 2M8 2v3M8 11v3M2.5 8h3M10.5 8h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    disabled: '<svg class="si" viewBox="0 0 16 16"><path d="M8 1.8v5.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4.4 4.2a5.4 5.4 0 1 0 7.2 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   };
 
   function metric(label, value, unit, cls) {
@@ -166,7 +168,8 @@
     return n >= 6 ? " d6" : n >= 5 ? " d5" : n >= 4 ? " d4" : "";
   }
 
-  const ACCENT = { run: "#0e9f6e", fault: "#e02424", stop: "#94a3b8", offline: "#cbd5e1" };
+  const ACCENT = { run: "#0e9f6e", fault: "#e02424", stop: "#94a3b8",
+                   offline: "#cbd5e1", disabled: "#9ca3af" };
 
   // Fault time on drive cards — same source and format as the alarm popup
   // and the department cards (server clock + start time).
@@ -176,11 +179,26 @@
     return t ? ` \u00b7 ${t}` : "";
   }
 
+  // OFFLINE / STOPPED placard — content ghosts behind it (DISABLED keeps
+  // its own OUT-OF-SERVICE placard, FAULT keeps values visible).
+  function stateOverlayHTML(st) {
+    if (st !== "stop" && st !== "offline") return "";
+    const word = st === "offline" ? "OFFLINE" : "STOPPED";
+    return `<div class="vc-state"><span class="vc-st-ico">${STATE_ICON[st] || ""}</span><b>${word}</b></div>`;
+  }
+
   function card(d) {
     const st = d.state || "offline";
     const stLabel = STATE_LABEL[st] || "\u2014";
     const accent = ACCENT[st] || ACCENT.offline;
     const faultTxt = d.faultcode ? ` \u00b7 code ${d.faultcode}` : "";
+    // disabled drive: the admin's reason (editable) — like the dept cards
+    const isAdminRole = (typeof window.CURRENT_ROLE !== "undefined"
+      && window.CURRENT_ROLE === "Admin");
+    const disNote = st === "disabled"
+      ? `<div class="vc-note"><span class="vc-pwr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.8v8.4"/><path d="M7.4 5.4a8 8 0 1 0 9.2 0"/></svg></span><b>OUT OF SERVICE</b><span class="vc-reason">${d.disable_note ? esc(d.disable_note) : "<i>No reason set</i>"}</span>${isAdminRole ? `<button class="vc-note-edit" onclick="event.stopPropagation();editDisableNote('device','${d.id}','${(d.disable_note || "").replace(/'/g, "\\'")}')" title="Disable reason likhein">\u270e Reason</button>` : ""}</div>`
+      : "";
+
     const alarmBanner = d.alarm
       ? `<div class="vc-alarm">\u26a0 ${esc(d.alarm)}${vcAlarmTime(d)}</div>` : "";
 
@@ -213,6 +231,10 @@
         <span class="vc-chip"><span class="vfd-lamp lamp-${st}"></span>${stLabel}</span>
       </div>
 
+      ${disNote}
+
+      ${stateOverlayHTML(st)}
+
       ${alarmBanner}
 
       <div class="vc-primary">
@@ -227,7 +249,9 @@
         <div class="vc-readout">
           <div class="vc-lcd">
             <span class="vc-live-dot ${st === "run" ? "on" : ""}"></span>
-            ${st === "offline" ? '<span class="vc-lcd-watermark">OFFLINE</span>' : ""}
+            ${st === "offline" || st === "disabled"
+              ? `<span class="vc-lcd-watermark">${st === "disabled" ? "DISABLED" : "OFFLINE"}</span>`
+              : ""}
             <div class="lcd-line">
               <span class="ll-n">OUTPUT</span>
               <span class="ll-v">${num(d.current, 1)}</span><span class="ll-u">A</span>
@@ -263,7 +287,7 @@
     const st = d.state || "offline";
     const accent = ACCENT[st] || ACCENT.offline;
     if (!el.classList.contains("st-" + st)) {
-      el.classList.remove("st-run", "st-fault", "st-stop", "st-offline");
+      el.classList.remove("st-run", "st-fault", "st-stop", "st-offline", "st-disabled");
       el.classList.add("st-" + st);
       const chip = el.querySelector(".vc-chip");
       if (chip) chip.innerHTML =
@@ -273,12 +297,24 @@
       const lcd = el.querySelector(".vc-lcd");
       if (lcd) {
         let wm = lcd.querySelector(".vc-lcd-watermark");
-        if (st === "offline" && !wm) {
+        const stEl = el.querySelector(":scope > .vc-state");
+        const wantSt = (st === "stop" || st === "offline");
+        if (wantSt && !stEl) el.insertAdjacentHTML("beforeend", stateOverlayHTML(st));
+        else if (wantSt && stEl) {
+          const b = stEl.querySelector("b");
+          if (b) b.textContent = st === "offline" ? "OFFLINE" : "STOPPED";
+        } else if (!wantSt && stEl) {
+          stEl.remove();
+        }
+        const dim = st === "offline" || st === "disabled";
+        if (dim && !wm) {
           wm = document.createElement("span");
           wm.className = "vc-lcd-watermark";
-          wm.textContent = "OFFLINE";
+          wm.textContent = st === "disabled" ? "DISABLED" : "OFFLINE";
           lcd.prepend(wm);
-        } else if (st !== "offline" && wm) {
+        } else if (dim && wm) {
+          wm.textContent = st === "disabled" ? "DISABLED" : "OFFLINE";
+        } else if (!dim && wm) {
           wm.remove();
         }
       }
@@ -477,7 +513,7 @@
       if (q) window._deptFromUrl = q;
       // A department card's count links straight to that state.
       const st = p.get("state");
-      if (st && ["run", "stop", "fault", "offline"].includes(st)) window._stateFromUrl = st;
+      if (st && ["run", "stop", "fault", "offline", "disabled"].includes(st)) window._stateFromUrl = st;
     } catch (e) {}
     document.querySelectorAll(".vfd-fbtn").forEach(b => {
       b.addEventListener("click", () => pickState(b.dataset.st || ""));

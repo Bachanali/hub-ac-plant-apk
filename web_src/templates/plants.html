@@ -23,6 +23,20 @@
   </div>
 </div>
 
+<div class="panel" id="unDrivesPanel" style="display:none;margin-bottom:20px;border-color:#fca5a5">
+  <div class="panel-h">
+    <div>
+      <h2 style="color:#b91c1c">⚠ Drives without a department</h2>
+      <div class="sub">These drives appear as the "(Unassigned)" group on the dashboard — assign them to a department and that group disappears</div>
+    </div>
+  </div>
+  <div class="panel-pad">
+    <div id="unDrivesList" class="flex gap-2 flex-wrap" style="margin-bottom:10px"></div>
+    <button class="btn btn-danger btn-sm" id="unAssignBtn"
+            onclick="PlantsUI.assignUnassigned()">🗑 Assign all &amp; remove the group</button>
+  </div>
+</div>
+
 <div class="panel">
   <div class="panel-h">
     <div>

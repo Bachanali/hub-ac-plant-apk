@@ -180,8 +180,36 @@
   .vfd-card.st-fault   { --st-accent:var(--c-fault,#e02424); --st-soft:#fef2f2 }
   .vfd-card.st-stop    { --st-accent:var(--c-stop,#94a3b8);  --st-soft:#f8fafc }
   .vfd-card.st-offline { --st-accent:#cbd5e1;                --st-soft:#f8fafc }
+  /* OFFLINE / STOPPED: content ghosts, a placard states why */
   .vfd-card.st-offline .vc-head,
-  .vfd-card.st-offline .vc-primary{opacity:.55}
+  .vfd-card.st-offline .vc-primary,
+  .vfd-card.st-offline .vc-metrics,
+  .vfd-card.st-stop .vc-head,
+  .vfd-card.st-stop .vc-primary,
+  .vfd-card.st-stop .vc-metrics{opacity:.14;filter:grayscale(1)}
+  .vc-state{position:absolute;left:14px;right:14px;top:50%;
+    transform:translateY(-50%);z-index:2;margin:0;padding:12px 14px;
+    border-radius:12px;border:1px solid #cbd5e1;
+    background:linear-gradient(180deg,#ffffff,#f6f8fb);
+    display:flex;flex-direction:column;align-items:center;gap:7px;
+    box-shadow:0 12px 28px rgba(15,23,42,.2),inset 0 1px 0 #fff}
+  .vc-state .vc-st-ico{width:30px;height:30px;border-radius:50%;
+    display:grid;place-items:center;flex:none;background:#f1f5f9}
+  .vc-state .si{width:16px;height:16px}
+  .vc-state b{font-size:.78rem;font-weight:900;letter-spacing:.26em;
+    text-transform:uppercase;color:#475569}
+  .vfd-card.st-offline .vc-state{border-color:#a9b6c6}
+  .vfd-card.st-offline .vc-st-ico{color:#64748b;border:1px solid #94a3b8}
+  .vfd-card.st-stop .vc-state{border-color:#fca5a5}
+  .vfd-card.st-stop .vc-st-ico{color:#ef4444;border:1px solid #f87171;
+    background:#fef2f2}
+  .vfd-card.st-stop .vc-state b{color:#b91c1c}
+  /* manually disabled — dashed frame says "switched off on purpose" */
+  .vfd-card.st-disabled{--st-accent:#9ca3af;--st-soft:#f1f5f9;
+    border-style:dashed;border-color:#b6c0ce}
+  .vfd-card.st-disabled .vc-head,
+  .vfd-card.st-disabled .vc-primary,
+  .vfd-card.st-disabled .vc-metrics{opacity:.12;filter:grayscale(1)}
   /* A faulted drive must be unmistakable in a grid of 30 cards — a soft red
      halo around the whole card, pulsing gently, echoes the plant-wide alert. */
   .vfd-card.st-fault{
@@ -225,6 +253,33 @@
   .lamp-fault{animation:vfdpulse .7s ease-in-out infinite}
   @keyframes vfdpulse{0%,100%{opacity:1}50%{opacity:.28}}
 
+  /* disable reason: CENTERED overlay over the dimmed drive card */
+  /* OUT OF SERVICE placard — matches the department cards' dark panel */
+  .vc-note{position:absolute;left:14px;right:14px;top:50%;
+    transform:translateY(-50%);z-index:2;margin:0;overflow:hidden;
+    padding:13px 15px 12px;border-radius:13px;
+    border:1px solid #cbd5e1;
+    background:linear-gradient(180deg,#ffffff 0%,#f6f8fb 100%);
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    text-align:center;box-shadow:0 14px 30px rgba(15,23,42,.20),
+      inset 0 1px 0 #fff}
+  .vc-note::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;
+    background:linear-gradient(90deg,#ca8a04,
+      color-mix(in srgb,#ca8a04 22%,transparent) 85%)}
+  .vc-note .vc-pwr{width:28px;height:28px;border-radius:50%;
+    display:grid;place-items:center;color:#b45309;margin-top:2px;
+    background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.4)}
+  .vc-note .vc-pwr svg{width:14px;height:14px;display:block}
+  .vc-note b{font-size:.54rem;font-weight:900;letter-spacing:.24em;
+    text-transform:uppercase;color:#64748b}
+  .vc-note .vc-reason{font-size:.78rem;font-weight:700;color:#0f172a;
+    line-height:1.4;max-width:100%}
+  .vc-note .vc-reason i{font-style:normal;color:#a16207;font-size:.7rem}
+  .vc-note-edit{margin:3px 0 0;flex:none;display:inline-flex;align-items:center;
+    gap:5px;border:1px solid #cbd5e1;background:#fff;color:#475569;
+    border-radius:999px;padding:3px 13px;font-size:.6rem;font-weight:900;
+    letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:.15s}
+  .vc-note-edit:hover{background:#fef3c7;border-color:#ca8a04;color:#854d0e}
   .vc-alarm{
     flex:none;margin:10px 15px 0 18px;padding:6px 10px;border-radius:9px;
     background:linear-gradient(90deg,#fef2f2,#fffdfb 70%);

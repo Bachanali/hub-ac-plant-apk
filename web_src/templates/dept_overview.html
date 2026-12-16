@@ -49,21 +49,18 @@
         </div>
         <div class="ph-counts">
           <button class="ph-count" onclick="location.href='/vfd_monitor'" title="Show every drive">
-            <span class="k">Drives</span><span class="v" id="tDrives">0</span></button>
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="2" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/></svg></span><span class="k">Drives</span></span><span class="v" id="tDrives">0</span></button>
           <button class="ph-count run" onclick="location.href='/vfd_monitor?state=run'" title="Running drives">
-            <span class="k">Run</span><span class="v" id="tRun">0</span></button>
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16"><path d="M5.2 3.1 12.8 8l-7.6 4.9z" fill="currentColor"/></svg></span><span class="k">Running</span></span><span class="v" id="tRun">0</span></button>
           <button class="ph-count stop" onclick="location.href='/vfd_monitor?state=stop'" title="Stopped drives">
-            <span class="k">Stop</span><span class="v" id="tStop">0</span></button>
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16"><rect x="4.2" y="3.2" width="2.7" height="9.6" rx="1.2" fill="currentColor"/><rect x="9.1" y="3.2" width="2.7" height="9.6" rx="1.2" fill="currentColor"/></svg></span><span class="k">Stopped</span></span><span class="v" id="tStop">0</span></button>
           <button class="ph-count fault" onclick="location.href='/vfd_monitor?state=fault'" title="Faulted drives">
-            <span class="k">Fault</span><span class="v" id="tFault">0</span></button>
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.9 15 13.7H1z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".95" fill="currentColor"/></svg></span><span class="k">Faulted</span></span><span class="v" id="tFault">0</span></button>
           <button class="ph-count off" onclick="location.href='/vfd_monitor?state=offline'" title="Offline drives">
-            <span class="k">Off</span><span class="v" id="tOff">0</span></button>
-                <button class="ph-count alarmcount" onclick="toggleAlarmPanel(event)"
-                  title="Active alarms — click to open the alarm popup">
-            <span class="k">Alarms</span><span class="v ph-alarmv">0</span></button>
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M2 14 14 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4.6 8.2H2.9M13.1 8.2h-1.7M8 2.4v1.8M8 11.8v1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Offline</span></span><span class="v" id="tOff">0</span></button>
     <button class="ph-count" onclick="document.getElementById('deptGrid').scrollIntoView({behavior:'smooth'})"
                   title="Jump to the department cards">
-            <span class="k">Depts</span><span class="v" id="tDepts">0</span></button>
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M1.5 14.5h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 14.5V4.5l5-3v13" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 14.5V8l-4-2.6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.6 6.3h.01M5.6 8.8h.01M5.6 11.3h.01M10.2 9.2h.01M10.2 11.3h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Departments</span></span><span class="v" id="tDepts">0</span></button>
         </div>
       </div>
 
@@ -71,24 +68,19 @@
   <div id="plantBar" class="plant-bar" style="display:none" data-alarm-bar>
     <span class="pb-label">🏭 Plant</span>
     <div class="pb-chips" id="pbChips"></div>
-  </div>
-
-  <div class="sect-head">
-    <h2>Departments</h2>
-    <span class="sect-sub" id="sectSub">—</span>
-    <span class="sect-extra">
-      <label id="arrangeWrap" class="hidden flex items-center gap-1.5 text-xs cursor-pointer"
-             style="color:var(--txt-dim)">
+    {% if current_user.role == 'Admin' %}
+    <div class="pb-admin">
+      <label id="arrangeWrap"
+             style="display:inline-flex;align-items:center;gap:6px;
+                    font-size:.72rem;font-weight:700;color:var(--txt-muted);cursor:pointer">
         <input type="checkbox" id="arrangeDepts" class="accent-amber-500"
                onchange="setDeptArrange(this.checked)">
-        Arrange order (drag cards)
+        Arrange
       </label>
       <button id="saveOrderBtn" onclick="saveDeptOrder()"
-              class="btn btn-amber text-xs px-3 py-1.5 hidden">Save order</button>
-      <span class="text-xs text-slate-500 flex items-center gap-1">
-        <span class="dot live"></span> Live · updates every 1s
-      </span>
-    </span>
+              class="btn btn-amber text-xs px-3 py-1.5 hidden" style="flex:none">Save order</button>
+    </div>
+    {% endif %}
   </div>
 
   <div id="deptGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" style="grid-auto-rows:1fr"></div>
@@ -141,6 +133,12 @@
   .pb-chip:hover{border-color:#f59e0b;color:#f59e0b}
   .pb-chip.on{background:linear-gradient(135deg,#f59e0b,#b45309);border-color:#f59e0b;
     color:#111;box-shadow:0 4px 14px rgba(245,158,11,.28)}
+
+  /* admin controls + alarm button: ONE right-aligned cluster at the edge
+     (two competing margin-left:auto elements were splitting the bar's free
+     space and parking the buttons mid-bar) */
+  .pb-admin{margin-left:auto;display:flex;align-items:center;gap:8px;flex:none}
+  #plantBar .alarm-fab.in-bar{margin-left:0;flex:none}
 
   /* card sparkline gets a quiet caption so it reads as a trend, not a stray line */
   .dc-trend{display:flex;align-items:center;gap:8px;padding:0 20px 2px}
@@ -269,7 +267,7 @@
     letter-spacing:.04em;white-space:nowrap}
 
   /* ── counts row ───────────────────────────────── */
-  .dc-counts{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
+  .dc-counts{flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;
     padding:8px 10px 9px;background:#fff;border-top:1px solid #94a3b8}
   .dc-count{position:relative;overflow:hidden;border:none;border-radius:9px;
     padding:7px 4px 8px;text-align:center;background:transparent;
@@ -286,30 +284,112 @@
   .dc-count.st-run   {background:#d1fae5;border:1px solid #34d399}
   .dc-count.st-run   .c{color:#065f46}
   .dc-count.st-run::before{background:#059669}
-  .dc-count.st-stop  {background:#e8edf3;border:1px solid #94a3b8}
-  .dc-count.st-stop  .c{color:#334155}
-  .dc-count.st-stop::before{background:#64748b}
+  /* stopped = standby (cyan) — clearly different from offline (slate) */
+  /* stopped = red too (lighter than fault's deep red — the glyph/label
+     keeps them apart) */
+  .dc-count.st-stop  {background:#fef2f2;border:1px solid #fca5a5}
+  .dc-count.st-stop  .c{color:#b91c1c}
+  .dc-count.st-stop::before{background:#ef4444}
   .dc-count.st-fault {background:#fee2e2;border:1px solid #f87171}
   .dc-count.st-fault .c{color:#991b1b}
   .dc-count.st-fault::before{background:#dc2626}
-  .dc-count.st-offline{background:#e6edf5;border:1px solid #8fa3bd}
-  .dc-count.st-offline .c{color:#3b506e}
-  .dc-count.st-offline::before{background:#5b7391}
+  .dc-count.st-offline{background:#f1f5f9;border:1px solid #94a3b8}
+  .dc-count.st-offline .c{color:#475569}
+  .dc-count.st-offline::before{background:#64748b}
+  /* disabled = out of service — YELLOW, dashed frame */
+  .dc-count.st-disabled{background:#fefce8;border:1px dashed #eab308}
+  .dc-count.st-disabled .c{color:#854d0e}
+  .dc-count.st-disabled::before{background:#ca8a04}
 
-  /* A non-zero Stopped / Faulted / Offline tile draws the eye: it blinks
-     itself — 0.5s in its normal tint, then a 0.05s SOLID flash. The cards'
-     innerHTML is refreshed every second (values change), so a CSS animation
-     would restart on every refresh and never finish a cycle — the flash is
-     toggled by a small interval in the JS instead. */
-  .dc-count.blink{--blink:#6d7c93}
+  /* fully-disabled department card — dashed yellow identity, dimmed body */
+  .dept-card.all-disabled{--d-accent:#a16207;border-style:dashed;
+    border-color:#d6c08a}
+  /* everything behind fades to a quiet grey — the reason is the focus */
+  .dept-card.all-disabled .dc-head,
+  .dept-card.all-disabled .dc-hero,
+  .dept-card.all-disabled .dc-sparkrow,
+  .dept-card.all-disabled .dc-mid,
+  .dept-card.all-disabled .dc-faults,
+  .dept-card.all-disabled .mc-reads,
+  .dept-card.all-disabled .mc-avail,
+  .dept-card.all-disabled .dc-counts{opacity:.12;filter:grayscale(1)}
+  .dc-chip.dis{color:#854d0e;background:#fefce8;border:1px dashed #eab308}
+  .mc-st.dis{color:#a16207}
+  /* the admin's disable reason: a CENTERED overlay over the dimmed
+     card — not a strip that grows the card's height */
+  /* OUT OF SERVICE placard — premium dark HMI panel over the dimmed
+     card: amber top rail, power glyph, steel tag, white reason, ghost pill */
+  .mc-note{position:absolute;left:14px;right:14px;top:50%;
+    transform:translateY(-50%);z-index:2;overflow:hidden;
+    display:flex;flex-direction:column;align-items:center;gap:6px;
+    text-align:center;padding:15px 18px 14px;border-radius:14px;
+    border:1px solid #cbd5e1;
+    background:linear-gradient(180deg,#ffffff 0%,#f6f8fb 100%);
+    box-shadow:0 14px 30px rgba(15,23,42,.20),
+      inset 0 1px 0 #fff}
+  .mc-note::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;
+    background:linear-gradient(90deg,#ca8a04,
+      color-mix(in srgb,#ca8a04 22%,transparent) 85%)}
+  .mc-note .mc-pwr{width:30px;height:30px;border-radius:50%;
+    display:grid;place-items:center;color:#b45309;margin-top:3px;
+    background:rgba(245,158,11,.13);border:1px solid rgba(245,158,11,.4)}
+  .mc-note .mc-pwr svg{width:15px;height:15px;display:block}
+  .mc-note b{font-size:.56rem;font-weight:900;letter-spacing:.26em;
+    text-transform:uppercase;color:#64748b}
+  .mc-note .mc-reason{font-size:.84rem;font-weight:700;color:#0f172a;
+    line-height:1.45;max-width:100%}
+  .mc-note .mc-reason i{font-style:normal;color:#a16207;font-size:.76rem}
+  .mc-note-edit{margin:3px 0 0;flex:none;display:inline-flex;align-items:center;
+    gap:5px;border:1px solid #cbd5e1;background:#fff;color:#475569;
+    border-radius:999px;padding:4px 14px;font-size:.62rem;font-weight:900;
+    letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:.15s}
+  .mc-note-edit:hover{background:#fef3c7;border-color:#ca8a04;color:#854d0e}
+
+  /* the '(Unassigned)' pseudo card: admin can dissolve it in one click */
+  .mc-unfix{display:flex;align-items:center;gap:8px;margin:0 2px 2px;
+    padding:6px 10px;border-radius:9px;border:1px dashed #cbd5e1;
+    background:#f8fafc;color:#475569;font-size:.7rem;font-weight:700}
+  .mc-unfix span{min-width:0;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap}
+  .mc-unfix button{margin-left:auto;flex:none;display:inline-flex;
+    align-items:center;gap:4px;border:1px solid #cbd5e1;
+    background:#fff;color:#b91c1c;border-radius:6px;padding:2px 10px;
+    font-size:.66rem;font-weight:800;cursor:pointer;transition:.15s}
+  .mc-unfix button:hover{background:#fef2f2;border-color:#fca5a5}
+
+  /* every drive offline: card ghosts, a placard states it */
+  .dept-card.all-off .dc-head,
+  .dept-card.all-off .dc-hero,
+  .dept-card.all-off .dc-sparkrow,
+  .dept-card.all-off .dc-mid,
+  .dept-card.all-off .dc-faults,
+  .dept-card.all-off .mc-reads,
+  .dept-card.all-off .mc-avail,
+  .dept-card.all-off .dc-counts{opacity:.14;filter:grayscale(1)}
+  .mc-off{position:absolute;left:14px;right:14px;top:50%;
+    transform:translateY(-50%);z-index:2;padding:12px 14px;
+    border-radius:12px;border:1px solid #cbd5e1;
+    background:linear-gradient(180deg,#ffffff,#f6f8fb);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 12px 28px rgba(15,23,42,.2),inset 0 1px 0 #fff}
+  .mc-off b{font-size:.7rem;font-weight:900;letter-spacing:.24em;
+    text-transform:uppercase;color:#475569;text-align:center}
+
+  /* A non-zero Stopped / Faulted / Offline / Disabled tile alternates
+     between two STEADY states every 0.5s — quiet, then lit in its state
+     colour. No strobe, no glow: each state holds still. The cards' DOM is
+     refreshed every second (values change), so the toggle is driven
+     from a small interval in the JS. */
+  .dc-count.blink{--blink:#ef4444}
   .dc-count.st-fault.blink{--blink:#e02424}
   .dc-count.st-offline.blink{--blink:#5b7391}
-  .dc-count.blink-on{background:var(--blink,#6d7c93);border-color:var(--blink,#6d7c93);
-    box-shadow:0 0 14px color-mix(in srgb,var(--blink,#6d7c93) 55%,transparent)}
-  /* the lamp lights up: white text during the flash (the value's colour
-     is an inline style, so it needs !important to invert) */
+  .dc-count.st-disabled.blink{--blink:#ca8a04}
+  /* LIT state: SOLID state colour + white icon/value — dark and unmistakable */
+  .dc-count.blink-on{background:var(--blink,#6d7c93);
+    border-color:var(--blink,#6d7c93)!important}
   .dc-count.blink-on .c{color:#fff!important}
-  .dc-count.blink-on .n{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.28)}
+  .dc-count.blink-on .ic{color:#fff!important}
+  .dc-count.blink-on .n{color:#fff!important}
 
   /* ── arrange mode ───────────────────────────────── */
   #deptGrid.arranging .dept-card{cursor:grab;outline:2px dashed var(--amber);outline-offset:2px}
@@ -329,7 +409,7 @@
      solid status flags, deep-toned split readouts with accent ticks,
      red-railed fault strip and layered surfaces. */
   #deptGrid.compact{gap:10px;
-    grid-template-columns:repeat(auto-fill,minmax(255px,1fr))}
+    grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
   #deptGrid.compact .dept-card{border-radius:15px;border-color:#8593a8;
     padding:12px 12px 0;display:flex;flex-direction:column;gap:9px;
     background:linear-gradient(180deg,#ffffff 0%,#f7f9fc 100%);
@@ -337,13 +417,20 @@
       0 10px 26px -14px rgba(15,23,42,.16)}
 
   /* head — a faint state wash ties the card to its accent colour */
-  #deptGrid.compact .dc-head{padding:0;gap:8px;
+  /* centered identity — icon far left, alarm badge far right,
+     and the department name group truly centered between them */
+  #deptGrid.compact .dc-head{position:relative;justify-content:center;
+    padding:0 42px 0 38px;
     background:linear-gradient(180deg,
       color-mix(in srgb,var(--d-accent,#0e9f6e) 6%,transparent),transparent 74px);
     border-radius:14px 14px 0 0}
-  #deptGrid.compact .dc-ico{width:31px;height:31px;border-radius:9px;
+  #deptGrid.compact .dc-ico{position:absolute;left:0;top:50%;transform:translateY(-50%);
+    width:31px;height:31px;border-radius:9px;
     box-shadow:0 0 0 3px color-mix(in srgb,var(--d-accent,#0e9f6e) 10%,transparent)}
   #deptGrid.compact .dc-ico svg{width:15px;height:15px}
+  #deptGrid.compact .dc-tt{text-align:center;flex:1;min-width:0}
+  #deptGrid.compact .mc-alarm{position:absolute;right:0;top:50%;
+    transform:translateY(-50%);margin-left:0}
   #deptGrid.compact .dc-name{font-size:.85rem}
   #deptGrid.compact .dc-sub{font-size:.58rem;margin-top:2px}
   #deptGrid.compact .mc-avail-pct{font-weight:800;color:#334155}
@@ -369,16 +456,11 @@
 
   /* split readouts — colour-coded instrument panels with accent ticks */
   .mc-reads{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  /* quiet neutral panels — only the values carry their colour */
   .mc-read{position:relative;border-radius:11px;padding:9px 10px;overflow:hidden;
-    border:1px solid color-mix(in srgb,#059669 38%,transparent);
-    background:linear-gradient(180deg,#eafaf1,#d9f3e4);
+    border:1px solid #cbd5e1;background:#fff;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
-  .mc-read::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;
-    background:linear-gradient(90deg,#059669,color-mix(in srgb,#059669 15%,transparent) 85%)}
-  .mc-read.mc-current{border-color:color-mix(in srgb,#0284c7 38%,transparent);
-    background:linear-gradient(180deg,#e9f4fd,#d8ecfa)}
-  .mc-read.mc-current::before{
-    background:linear-gradient(90deg,#0284c7,color-mix(in srgb,#0284c7 15%,transparent) 85%)}
+  .mc-read.mc-current{border-color:#cbd5e1;background:#fff}
   .mc-val{display:flex;align-items:baseline;gap:5px;margin-top:6px}
   .mc-val b{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.42rem;
     line-height:1;color:#047857;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
@@ -387,6 +469,10 @@
     background:rgba(255,255,255,.65);border-radius:5px;padding:1px 5px}
   .mc-read.mc-current .mc-val i{color:#3b6c86}
   #deptGrid.compact .dc-k{font-size:.5rem;letter-spacing:.12em;color:#6d7a8e}
+  /* the eye lands mid-card — readouts and availability centred */
+  #deptGrid.compact .mc-read{text-align:center}
+  #deptGrid.compact .mc-val{justify-content:center}
+  #deptGrid.compact .mc-avail .dc-krow{justify-content:center;gap:8px}
 
   #deptGrid.compact .mc-avail{margin:0 2px 2px}
   #deptGrid.compact .dc-availbar{height:6px;margin-top:4px;
@@ -394,9 +480,27 @@
 
   #deptGrid.compact .dc-counts{padding:7px 8px 8px;gap:5px;
     border-top-color:#8593a8;background:linear-gradient(180deg,#fff,#f6f8fb)}
-  #deptGrid.compact .dc-count{padding:5px 2px;border-radius:7px}
-  #deptGrid.compact .dc-count .c{font-size:.44rem;margin-bottom:1px}
-  #deptGrid.compact .dc-count .n{font-size:.84rem}
+  /* compact tiles stay QUIET until they blink: no tint, no border, no
+     tick — only the icon carries its state colour; the flash (blink-on)
+     is what brings the colour in. */
+  #deptGrid.compact .dc-count{display:inline-flex;align-items:center;
+    justify-content:center;gap:7px;padding:6px 4px;border-radius:8px;
+    background:transparent;border:1px solid #cbd5e1}
+  #deptGrid.compact .dc-count::before{display:none}
+  #deptGrid.compact .dc-count .ic{display:inline-flex;align-items:center;
+    justify-content:center;flex:none;color:#64748b}
+  #deptGrid.compact .dc-count .ic svg{width:15px;height:15px;display:block}
+  #deptGrid.compact .dc-count.st-run .ic{color:#059669}
+  #deptGrid.compact .dc-count.st-stop .ic{color:#ef4444}
+  #deptGrid.compact .dc-count.st-fault .ic{color:#dc2626}
+  #deptGrid.compact .dc-count.st-offline .ic{color:#64748b}
+  #deptGrid.compact .dc-count.st-disabled .ic{color:#ca8a04}
+  #deptGrid.compact .dc-count .n{color:#334155!important;font-size:.88rem}
+  /* the LIT state wins here — these ID rules outrank the quiet ones above */
+  #deptGrid.compact .dc-count.blink-on{background:var(--blink,#6d7c93);
+    border-color:var(--blink,#6d7c93)!important}
+  #deptGrid.compact .dc-count.blink-on .ic{color:#fff!important}
+  #deptGrid.compact .dc-count.blink-on .n{color:#fff!important}
 
   /* ── state drill-down popup (count tiles) ──────────────────────── */
   #statePanel{display:none;position:fixed;inset:0;z-index:10000;
@@ -407,18 +511,20 @@
   .sd-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;
     border-radius:11px;background:#f1f5f9;border:1px solid var(--line);font-size:1rem}
   .sd-icon.run    {background:#ecfdf5;border-color:#a7f3d0;color:#059669}
-  .sd-icon.stop   {background:#e8edf3;border-color:#94a3b8;color:#475569}
+  .sd-icon.stop   {background:#fef2f2;border-color:#fecaca;color:#ef4444}
   .sd-icon.fault  {background:#fef2f2;border-color:#fecaca;color:#dc2626}
-  .sd-icon.offline{background:#e6edf5;border-color:#8fa3bd;color:#5b7391}
+  .sd-icon.offline{background:#f1f5f9;border-color:#94a3b8;color:#475569}
+  .sd-icon.disabled{background:#fefce8;border-color:#fde047;color:#ca8a04}
   .sd-row{display:flex;align-items:center;gap:11px;padding:10px 12px;
     border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;
     transition:box-shadow .15s ease,transform .15s ease,background .15s ease}
   .sd-row:hover{background:#f6f8fb;box-shadow:var(--shadow-sm);transform:translateX(2px)}
   .sd-dot{width:9px;height:9px;border-radius:50%;flex:none}
   .sd-dot.run{background:#059669}
-  .sd-dot.stop{background:#64748b}
+  .sd-dot.stop{background:#ef4444}
   .sd-dot.fault{background:#dc2626;animation:dcPulse .9s ease-in-out infinite}
   .sd-dot.offline{background:#94a3b8}
+  .sd-dot.disabled{background:#eab308}
   .sd-main{flex:1;min-width:0}
   .sd-name{display:block;font-size:.83rem;font-weight:800;color:var(--txt);
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

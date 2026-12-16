@@ -55,7 +55,10 @@
   function count(d, label, value, state, colour) {
     const url = `/vfd_monitor?department=${encodeURIComponent(d.department)}&state=${state}`;
     // Stopped / Faulted / Offline blink while their count is non-zero.
-    const blink = (state !== "run" && Number(value) > 0) ? " blink" : "";
+    // a FULLY-disabled department is an intentional state — its tiles
+    // never blink (nothing there is a problem needing attention)
+    const quiet = d.total > 0 && (Number(d.disabled) || 0) === d.total;
+    const blink = (state !== "run" && !quiet && Number(value) > 0) ? " blink" : "";
     return `<button class="dc-count st-${state}${blink}" onclick="showStateDrives(event,'${esc(d.department).replace(/'/g, "\\'")}','${state}','${url.replace(/'/g, "\\'")}')"
               title="Show ${label.toLowerCase()} drives in ${esc(d.department)}">
         <span class="c">${label}</span>
@@ -93,9 +96,21 @@
   function cardInner(d) {
     const hasFault = d.faulted > 0;
     const allOff   = d.total > 0 && d.offline === d.total;
+    const allDis   = d.total > 0 && (Number(d.disabled) || 0) === d.total;
+    // fully-disabled department: show the admin's reason (or a placeholder)
+    const offOverlay = (allOff && !allDis)
+      ? `<div class="mc-off"><b>ALL DRIVES OFFLINE</b></div>`
+      : "";
+    const unStrip = (d.department === "(Unassigned)" && CAN_EDIT)
+      ? `<div class="mc-unfix"><span>Drives without a department</span><button onclick="event.stopPropagation();deleteUnassigned()" title="Unassigned drives kisi department me daal kar ye group hatayein">\ud83d\uddd1 Assign &amp; Remove</button></div>`
+      : "";
+    const disNoteStrip = allDis
+      ? `<div class="mc-note"><span class="mc-pwr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.8v8.4"/><path d="M7.4 5.4a8 8 0 1 0 9.2 0"/></svg></span><b>OUT OF SERVICE</b><span class="mc-reason">${d.disable_note ? esc(d.disable_note) : "<i>No reason set</i>"}</span>${CAN_EDIT ? `<button class="mc-note-edit" onclick="event.stopPropagation();editDisableNote('dept','${esc(d.department).replace(/'/g, "\\'")}','${(d.disable_note || "").replace(/'/g, "\\'")}')" title="Disable reason likhein">\u270e Reason</button>` : ""}</div>`
+      : "";
 
     // The one thing an operator reads first: the department's state.
-    const chip = hasFault
+    const chip = allDis ? `<span class="dc-chip dis"><i></i>DISABLED</span>`
+      : hasFault
       ? `<span class="dc-chip bad"><i></i>${d.faulted} FAULT${d.faulted > 1 ? "S" : ""}</span>`
       : allOff ? `<span class="dc-chip off"><i></i>OFFLINE</span>`
                : `<span class="dc-chip ok"><i></i>RUNNING</span>`;
@@ -126,7 +141,9 @@
         })() : `<span class="dc-clear">No active faults</span>`}
       </div>`;
 
-    const avail = d.total ? Math.round((d.running / d.total) * 100) : 0;
+    // disabled drives can never run — availability measures the active fleet
+    const denom = d.total - (Number(d.disabled) || 0);
+    const avail = denom > 0 ? Math.round((d.running / denom) * 100) : 0;
 
     return `
       <div class="dc-head">
@@ -140,6 +157,8 @@
         </div>
         ${chip}
       </div>
+
+      ${disNoteStrip}${unStrip}${offOverlay}
 
       <div class="dc-hero">
         <div class="dc-hero-main">
@@ -162,9 +181,9 @@
         </div>
         <div class="dc-avail">
           <span class="dc-k dc-krow">Availability <b class="dc-pct">${avail}%</b></span>
-          <div class="dc-availbar" title="Running ${d.running} · Stopped ${d.stopped} · Faulted ${d.faulted} · Offline ${d.offline}">
-            ${seg("#0e9f6e", d.running, d.total)}${seg("#94a3b8", d.stopped, d.total)}
-            ${seg("#e02424", d.faulted, d.total)}${seg("#cbd5e1", d.offline, d.total)}
+          <div class="dc-availbar" title="Running ${d.running} · Stopped ${d.stopped} · Faulted ${d.faulted} · Offline ${d.offline} · Disabled ${Number(d.disabled) || 0}">
+            ${seg("#0e9f6e", d.running, denom)}${seg("#94a3b8", d.stopped, denom)}
+            ${seg("#e02424", d.faulted, denom)}${seg("#cbd5e1", d.offline, denom)}
           </div>
         </div>
       </div>
@@ -173,10 +192,38 @@
 
       <div class="dc-counts">
         ${count(d, "Running", d.running, "run",     "#047857")}
-        ${count(d, "Stopped", d.stopped, "stop",    "#475569")}
+        ${count(d, "Stopped", d.stopped, "stop",    "#ef4444")}
         ${count(d, "Faulted", d.faulted, "fault",   d.faulted ? "#b91c1c" : "#94a3b8")}
         ${count(d, "Offline", d.offline, "offline", "#64748b")}
+        ${count(d, "Disabled", d.disabled, "disabled", "#ca8a04")}
       </div>`;
+  }
+
+  /* Compact (all-plants) cards show the counts as ICON tiles —
+     play / pause / warning / signal-off / power, each in its state
+     colour. Click and hover-tooltip behave exactly like the text tiles. */
+  const TILE_LABELS = { run: "Running", stop: "Stopped", fault: "Faulted",
+                        offline: "Offline", disabled: "Disabled" };
+  const TILE_ICONS = {
+    run: '<svg viewBox="0 0 16 16"><path d="M5.2 3.1 12.8 8l-7.6 4.9z" fill="currentColor"/></svg>',
+    stop: '<svg viewBox="0 0 16 16"><rect x="4.2" y="3.2" width="2.7" height="9.6" rx="1.2" fill="currentColor"/><rect x="9.1" y="3.2" width="2.7" height="9.6" rx="1.2" fill="currentColor"/></svg>',
+    fault: '<svg viewBox="0 0 16 16" fill="none"><path d="M8 1.9 15 13.7H1z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".95" fill="currentColor"/></svg>',
+    offline: '<svg viewBox="0 0 16 16" fill="none"><path d="M2 14 14 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4.6 8.2H2.9M13.1 8.2h-1.7M8 2.4v1.8M8 11.8v1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    disabled: '<svg viewBox="0 0 16 16" fill="none"><path d="M8 1.6v5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4.6 4.1a5.2 5.2 0 1 0 6.8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  };
+
+  function iconCount(d, state, value, colour) {
+    const url = `/vfd_monitor?department=${encodeURIComponent(d.department)}&state=${state}`;
+    // a FULLY-disabled department is an intentional state — its tiles
+    // never blink (nothing there is a problem needing attention)
+    const quiet = d.total > 0 && (Number(d.disabled) || 0) === d.total;
+    const blink = (state !== "run" && !quiet && Number(value) > 0) ? " blink" : "";
+    return `<button class="dc-count st-${state}${blink}"
+              onclick="showStateDrives(event,'${esc(d.department).replace(/'/g, "\\'")}','${state}','${url.replace(/'/g, "\\'")}')"
+              title="${TILE_LABELS[state] || state} drives in ${esc(d.department)} — ${value}">
+        <span class="ic">${TILE_ICONS[state] || ""}</span>
+        <span class="n" style="color:${colour}">${value}</span>
+      </button>`;
   }
 
   /* All-plants view: a MEDIUM professional card — the full card's
@@ -188,9 +235,23 @@
   function cardInnerCompact(d) {
     const hasFault = d.faulted > 0;
     const allOff   = d.total > 0 && d.offline === d.total;
-    const avail    = d.total ? Math.round((d.running / d.total) * 100) : 0;
+    const allDis   = d.total > 0 && (Number(d.disabled) || 0) === d.total;
+    // fully-disabled department: show the admin's reason (or a placeholder)
+    const offOverlay = (allOff && !allDis)
+      ? `<div class="mc-off"><b>ALL DRIVES OFFLINE</b></div>`
+      : "";
+    const unStrip = (d.department === "(Unassigned)" && CAN_EDIT)
+      ? `<div class="mc-unfix"><span>Drives without a department</span><button onclick="event.stopPropagation();deleteUnassigned()" title="Unassigned drives kisi department me daal kar ye group hatayein">\ud83d\uddd1 Assign &amp; Remove</button></div>`
+      : "";
+    const disNoteStrip = allDis
+      ? `<div class="mc-note"><span class="mc-pwr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.8v8.4"/><path d="M7.4 5.4a8 8 0 1 0 9.2 0"/></svg></span><b>OUT OF SERVICE</b><span class="mc-reason">${d.disable_note ? esc(d.disable_note) : "<i>No reason set</i>"}</span>${CAN_EDIT ? `<button class="mc-note-edit" onclick="event.stopPropagation();editDisableNote('dept','${esc(d.department).replace(/'/g, "\\'")}','${(d.disable_note || "").replace(/'/g, "\\'")}')" title="Disable reason likhein">\u270e Reason</button>` : ""}</div>`
+      : "";
+    // disabled drives can never run — availability measures the active fleet
+    const denom = d.total - (Number(d.disabled) || 0);
+    const avail    = denom > 0 ? Math.round((d.running / denom) * 100) : 0;
 
-    const st = hasFault ? { cls: "bad", txt: `${d.faulted} FAULT${d.faulted > 1 ? "S" : ""}` }
+    const st = allDis  ? { cls: "dis", txt: "DISABLED" }
+             : hasFault ? { cls: "bad", txt: `${d.faulted} FAULT${d.faulted > 1 ? "S" : ""}` }
               : allOff ? { cls: "off", txt: "OFFLINE" }
                        : { cls: "ok",  txt: "RUNNING" };
 
@@ -224,6 +285,8 @@
         ${alarmBadge}
       </div>
 
+      ${disNoteStrip}${unStrip}${offOverlay}
+
       <div class="mc-reads">
         <div class="mc-read">
           <span class="dc-k">Total power</span>
@@ -237,17 +300,18 @@
 
       <div class="mc-avail">
         <span class="dc-k dc-krow">Availability <b class="dc-pct">${avail}%</b></span>
-        <div class="dc-availbar" title="Running ${d.running} \u00b7 Stopped ${d.stopped} \u00b7 Faulted ${d.faulted} \u00b7 Offline ${d.offline}">
-          ${seg("#0e9f6e", d.running, d.total)}${seg("#94a3b8", d.stopped, d.total)}
-          ${seg("#e02424", d.faulted, d.total)}${seg("#cbd5e1", d.offline, d.total)}
+        <div class="dc-availbar" title="Running ${d.running} \u00b7 Stopped ${d.stopped} \u00b7 Faulted ${d.faulted} \u00b7 Offline ${d.offline} \u00b7 Disabled ${Number(d.disabled) || 0}">
+          ${seg("#0e9f6e", d.running, denom)}${seg("#94a3b8", d.stopped, denom)}
+          ${seg("#e02424", d.faulted, denom)}${seg("#cbd5e1", d.offline, denom)}
         </div>
       </div>
 
       <div class="dc-counts">
-        ${count(d, "Running", d.running, "run", "#047857")}
-        ${count(d, "Stopped", d.stopped, "stop", "#475569")}
-        ${count(d, "Faulted", d.faulted, "fault", d.faulted ? "#b91c1c" : "#94a3b8")}
-        ${count(d, "Offline", d.offline, "offline", "#64748b")}
+        ${iconCount(d, "run", d.running, "#047857")}
+        ${iconCount(d, "stop", d.stopped, "#ef4444")}
+        ${iconCount(d, "fault", d.faulted, d.faulted ? "#b91c1c" : "#94a3b8")}
+        ${iconCount(d, "offline", d.offline, "#64748b")}
+        ${iconCount(d, "disabled", d.disabled, "#ca8a04")}
       </div>`;
   }
 
@@ -257,7 +321,9 @@
   function cardClass(d) {
     const hasFault = d.faulted > 0;
     const allOff = d.total > 0 && d.offline === d.total;
-    return "dept-card " + (hasFault ? "has-fault" : (allOff ? "all-off" : ""));
+    const allDis = d.total > 0 && (Number(d.disabled) || 0) === d.total;
+    return "dept-card " + (allDis ? "all-disabled"
+           : (hasFault ? "has-fault" : (allOff ? "all-off" : "")));
   }
 
   function card(d) {
@@ -370,16 +436,20 @@
 
     const total = t.drives || 0;
     const run = t.running || 0, flt = t.faulted || 0, off = t.offline || 0;
-    const stop = Math.max(0, total - run - flt - off);
+    const dis = Number(t.disabled) || 0;
+    const stop = Math.max(0, total - run - flt - off - dis);
     set("tStop", stop);
     set("tOff", off);
 
-    // availability bar
+    // availability bar — sized against the ACTIVE fleet (disabled drives
+    // are intentionally off, so the bar must reach full at 100%)
     const bar = document.getElementById("availBar");
-    if (bar && total) {
-      const pc = n => ((n / total) * 100).toFixed(2) + "%";
+    const disTot = Number(t.disabled) || 0;
+    const active = Math.max(0, total - disTot);
+    if (bar && active) {
+      const pc = n => ((n / active) * 100).toFixed(2) + "%";
       const segs = bar.querySelectorAll(".seg");
-      const tip = (label, n) => `${label}: ${n} of ${total} drives`;
+      const tip = (label, n) => `${label}: ${n} of ${active} active drives`;
       if (segs[0]) { segs[0].style.width = pc(run);  segs[0].title = tip("Running", run); }
       if (segs[1]) { segs[1].style.width = pc(stop); segs[1].title = tip("Stopped", stop); }
       if (segs[2]) { segs[2].style.width = pc(flt);  segs[2].title = tip("Faulted", flt); }
@@ -394,7 +464,10 @@
 
     // headline availability — the single number a manager looks for
     const pctEl = document.getElementById("availPct");
-    if (pctEl) pctEl.textContent = total ? Math.round((run / total) * 100) : "—";
+    if (pctEl) {
+      const act = total - (Number(t.disabled) || 0);
+      pctEl.textContent = act > 0 ? Math.round((run / act) * 100) : "—";
+    }
 
     // highest the plant has reached while this page has been open
     PH.peakKw = Math.max(PH.peakKw || 0, Number(t.kw) || 0);
@@ -439,20 +512,14 @@
       DEPTS = rows.filter(inSelPlant);
       CAN_EDIT = !!j.can_edit;
       if (!window._deptOrder) window._deptOrder = (j.order || []).slice();
-      const totals = sumTotals(DEPTS);
       setTotals(sumTotals(rows));
       if (CAN_EDIT) {
         const w = document.getElementById("arrangeWrap");
         if (w) w.classList.remove("hidden");
       }
       renderDepts();
-      const sub = document.getElementById("sectSub");
-      if (sub) {
-        const where = PLANT_SEL ? ` in ${plantName(PLANT_SEL)}` : "";
-        sub.textContent =
-          `${totals.departments} department${totals.departments === 1 ? "" : "s"}${where} · ` +
-          `${totals.drives} drives · ${num(totals.kw, 1)} kW total`;
-      }
+      flashBlinkTiles();     // lit phase starts the instant cards exist
+
     } catch (e) { /* keep last view */ }
   }
 
@@ -476,12 +543,13 @@
   // the unfiltered view, so "All plants" and one plant read consistently.
   function sumTotals(list) {
     const t = { departments: list.length, drives: 0, running: 0, stopped: 0,
-                faulted: 0, offline: 0, kw: 0, amp: 0 };
+                faulted: 0, offline: 0, disabled: 0, kw: 0, amp: 0 };
     list.forEach(d => {
       t.drives  += Number(d.total)    || 0;
       t.running += Number(d.running)  || 0;
       t.faulted += Number(d.faulted)  || 0;
       t.offline += Number(d.offline)  || 0;
+      t.disabled += Number(d.disabled) || 0;
       t.kw      += Number(d.kw)       || 0;
       t.amp     += Number(d.amp)      || 0;
     });
@@ -636,6 +704,7 @@
     stop:    { label: "Stopped",  cls: "stop" },
     fault:   { label: "Faulted",  cls: "fault" },
     offline: { label: "Offline",  cls: "offline" },
+    disabled: { label: "Disabled", cls: "disabled" },
   };
 
   window.closeStatePanel = function () {
@@ -699,24 +768,48 @@
     if (e.key === "Escape") closeStatePanel();
   });
 
-  /* Blink the Stopped / Faulted / Offline tiles while their count is
-     non-zero: 0.5s normal tint, then a 0.05s solid flash. The card contents
-     are rebuilt every second, so a CSS animation would restart before ever
-     completing a cycle — one interval toggles a class on whatever tiles
-     currently exist, which survives those rebuilds. */
-  (function () {
-    // NOTE: no prefers-reduced-motion guard here — this blink is an operator
-    // alarm indication, not decoration. Machines with Windows "animation
-    // effects" OFF (or any reduce-motion setting) must still see it, which
-    // is exactly why the earlier guard made blinking work on some PCs and
-    // silently not on others.
-    setInterval(() => {
-      const tiles = document.querySelectorAll("#deptGrid .dc-count.blink");
-      if (!tiles.length) return;
-      tiles.forEach(el => el.classList.add("blink-on"));
-      setTimeout(() => tiles.forEach(el => el.classList.remove("blink-on")), 500);
-    }, 1000);
-  })();
+  /* Blink is SYNCHRONISED with the poll. The cards' innerHTML is rebuilt
+     every second, so a free-running timer drifts against the rebuild and
+     the lit phase gets cut at random ("sometimes it blinks, sometimes
+     not"). Instead, right after each rebuild we light the blinking tiles
+     for exactly 500ms and let them sit plain for the rest of the 1s
+     poll — a guaranteed 0.5s coloured / 0.5s plain cycle, every cycle.
+     (Operator alarm indication: no reduce-motion guard, on purpose.) */
+  function flashBlinkTiles() {
+    const tiles = document.querySelectorAll("#deptGrid .dc-count.blink");
+    if (!tiles.length) return;
+    tiles.forEach(el => el.classList.add("blink-on"));
+    setTimeout(() => {
+      document.querySelectorAll("#deptGrid .dc-count.blink-on")
+        .forEach(el => el.classList.remove("blink-on"));
+    }, 500);
+  }
+
+  /* Delete the '(Unassigned)' pseudo-department: assign every drive that
+     has no department to a real one (prompt blocks the 1s re-render, so
+     the dialog can't be wiped mid-edit). */
+  window.deleteUnassigned = function () {
+    const names = (window._deptOrder || [])
+      .filter(n => n && n !== "(Unassigned)");
+    if (!names.length) { alert("Koi department config nahi mila."); return; }
+    const msg = "Unassigned drives KIS department me daalni hain?\n\n" +
+      "Departments:\n" + names.join("\n") +
+      "\n\n(Naam bilkul waisa hi likhein jaisa list me hai)";
+    const dept = prompt(msg, names[0] || "");
+    if (!dept) return;
+    fetch("/api/unassigned/assign", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ department: dept.trim() })
+    }).then(r => r.json()).then(j => {
+      if (j.ok) {
+        typeof toast !== "undefined" &&
+          toast(j.moved + " drives assigned \u2014 Unassigned group removed", "success");
+        setTimeout(() => location.reload(), 700);
+      } else {
+        alert(j.error || "Assign failed");
+      }
+    }).catch(() => alert("Assign failed"));
+  };
 
   window.deptInit = function () {
     // Plant list first so the very first poll is already filtered.

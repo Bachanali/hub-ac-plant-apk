@@ -101,7 +101,7 @@
 
 <script>
 function _esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function _num(v,d){const n=Number(v);return isFinite(n)?n.toFixed(d):'—';}
+function _num(v,d){const n=Number(v);return (v==null||!isFinite(n))?'—':n.toFixed(d);}
 function _dur(s){
   if(s==null) return '—';
   s=Math.max(0,parseInt(s));
@@ -207,7 +207,7 @@ function renderRows(){
       <td class="px-3 py-2 text-slate-400">${_esc(r.department)||'—'}</td>
       <td class="px-3 py-2 ${r.active?'text-rose-300':'text-slate-300'}">${_esc(shortLabel)}</td>
       <td class="px-3 py-2 text-right mono ${r.active?'text-rose-300':'text-slate-300'}">${_num(r.peak!=null?r.peak:r.value,2)}</td>
-      <td class="px-3 py-2 text-right mono text-slate-400">${_num(r.target,2)} <span class="text-slate-600 text-xs">${String(r.cond||'').startsWith('bel')?'▼':'▲'}</span></td>
+      <td class="px-3 py-2 text-right mono text-slate-400">${r.target!=null?_num(r.target,2)+' <span class="text-slate-600 text-xs">'+(String(r.cond||'').startsWith('bel')?'▼':'▲')+'</span>':'—'}</td>
       <td class="px-3 py-2 text-center">${badge}</td>
     </tr>`;
   }).join('');

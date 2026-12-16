@@ -57,6 +57,7 @@
                 <button class="btn btn-ghost btn-sm" style="padding:1px 7px;font-size:.68rem"
                         title="Rename department"
                         onclick="PlantsUI.renameDept(${d.id}, '${esc(d.name)}')">✎ Rename</button>
+                ${deptDriveCount(d.name) === 0 ? `<button class="btn btn-danger btn-sm" style="padding:1px 7px;font-size:.68rem" title="Khali department — delete karein" onclick="PlantsUI.delDept(${d.id}, '${esc(d.name)}')">${ICON.trash}</button>` : ''}
               </div>`).join('') : '<span class="muted">No departments yet</span>'}
           </div>
           <div class="flex gap-2">
@@ -72,13 +73,27 @@
 
     // Departments that belong to no plant.
     const loose = DEPTS.filter(d => !String(d.plant_id || '0').trim() || String(d.plant_id || '0') === '0');
+    // Drives with NO department at all — the dashboard's "(Unassigned)" group
+    const $unPanel = document.getElementById('unDrivesPanel');
+    const $unList = document.getElementById('unDrivesList');
+    if ($unPanel && $unList) {
+      const unDevs = DEVS.filter(d => !String(d.department || '').trim());
+      $unPanel.style.display = unDevs.length ? '' : 'none';
+      $unList.innerHTML = unDevs.map(d =>
+        `<span class="pill" style="display:inline-flex;align-items:center;gap:6px;border-color:#fca5a5;color:#b91c1c">
+           ⚠ ${esc(d.name || ('Drive ' + d.id))}
+           <span class="muted" style="font-size:.62rem">no department</span>
+         </span>`).join('');
+    }
+
     $loose.innerHTML = loose.length
       ? loose.map(d => `<span class="pill" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px"
             onclick="PlantsUI.assignTo(${d.id}, '${esc(d.name)}')"
             title="Put this department into a plant">🏢 ${esc(d.name)} <span class="muted">→ assign</span>
             <button class="btn btn-ghost btn-sm" style="padding:0 6px;font-size:.68rem"
                     title="Rename department"
-                    onclick="event.stopPropagation();PlantsUI.renameDept(${d.id}, '${esc(d.name)}')">✎</button></span>`).join('')
+                    onclick="event.stopPropagation();PlantsUI.renameDept(${d.id}, '${esc(d.name)}')">✎</button>
+            ${deptDriveCount(d.name) === 0 ? `<button class="btn btn-danger btn-sm" style="padding:0 6px;font-size:.68rem" title="Khali department — delete karein" onclick="event.stopPropagation();PlantsUI.delDept(${d.id}, '${esc(d.name)}')">${ICON.trash}</button>` : ''}</span>`).join('')
       : '<span class="muted text-sm">Every department already belongs to a plant. ✔</span>';
   }
 
@@ -153,6 +168,34 @@
   }
 
   window.PlantsUI = {
+    async assignUnassigned() {
+      const names = DEPTS.map(d => d.name).filter(Boolean);
+      if (!names.length) { alert('Pehle ek department banayein.'); return; }
+      const msg = 'Unassigned drives KIS department me daalni hain?\n\n' +
+        'Departments:\n' + names.join('\n') +
+        '\n\n(Naam bilkul waisa hi likhein jaisa list me hai)';
+      const dept = prompt(msg, names[0] || '');
+      if (!dept) return;
+      try {
+        const j = await api.post('/api/unassigned/assign', { department: dept.trim() });
+        if (j && j.ok) {
+          toast(j.moved + ' drives assigned — Unassigned group removed');
+          await load();
+        } else {
+          alert((j && j.error) || 'Assign failed');
+        }
+      } catch (e) { alert('Assign failed'); }
+    },
+    async delDept(id, name) {
+      if (!confirm('Department "' + name + '" DELETE karein?\n(Isme koi drive nahi hai.)')) return;
+      try {
+        await api.del('/api/departments/' + id);
+        toast('Department deleted: ' + name);
+        await load();
+      } catch (e) {
+        alert((e && e.message) || 'Delete failed');
+      }
+    },
     edit(id) { const p = PLANTS.find(x => String(x.id) === String(id)); if (p) openPlantModal(p); },
     assign(id) { openAssign(id); },
     assignTo(deptId, deptName) {

@@ -45,15 +45,17 @@
 
   function render(j) {
     const rows = j.departments || [];
-    let kw = 0, amp = 0, drives = 0, running = 0, stopped = 0, faulted = 0, offline = 0;
+    let kw = 0, amp = 0, drives = 0, running = 0, stopped = 0,
+        faulted = 0, offline = 0, disabled = 0;
     rows.forEach(d => {
-      kw      += Number(d.kw)      || 0;
-      amp     += Number(d.amp)     || 0;
-      drives  += Number(d.total)   || 0;
-      running += Number(d.running) || 0;
-      stopped += Number(d.stopped) || 0;
-      faulted += Number(d.faulted) || 0;
-      offline += Number(d.offline) || 0;
+      kw       += Number(d.kw)       || 0;
+      amp      += Number(d.amp)      || 0;
+      drives   += Number(d.total)    || 0;
+      running  += Number(d.running)  || 0;
+      stopped  += Number(d.stopped)  || 0;
+      faulted  += Number(d.faulted)  || 0;
+      offline  += Number(d.offline)  || 0;
+      disabled += Number(d.disabled) || 0;
     });
     kw = Number(kw.toFixed(2));
     amp = Number(amp.toFixed(1));
@@ -72,7 +74,8 @@
     trend("gvTrendKw", hist.kw, kw);
     trend("gvTrendAmp", hist.amp, amp);
 
-    set("gvAvailPct", drives ? String(Math.round((running / drives) * 100)) : "\u2014");
+    const act = drives - disabled;   // disabled drives can never run
+    set("gvAvailPct", act > 0 ? String(Math.round((running / act) * 100)) : "\u2014");
     set("gvDrives", drives);
     set("gvRun", running);
     set("gvStop", stopped);
@@ -81,10 +84,12 @@
     set("gvDepts", rows.length);
 
     const bar = document.getElementById("gvAvailBar");
-    if (bar && drives) {
-      const pc = n => ((n / drives) * 100).toFixed(2) + "%";
+    // sized against the ACTIVE fleet (act = drives - disabled, already
+    // computed above) so the bar reaches full at 100% availability
+    if (bar && act) {
+      const pc = n => ((n / act) * 100).toFixed(2) + "%";
       const segs = bar.querySelectorAll(".seg");
-      const tip = (l, n) => `${l}: ${n} of ${drives} drives`;
+      const tip = (l, n) => `${l}: ${n} of ${act} active drives`;
       if (segs[0]) { segs[0].style.width = pc(running);  segs[0].title = tip("Running", running); }
       if (segs[1]) { segs[1].style.width = pc(stopped);  segs[1].title = tip("Stopped", stopped); }
       if (segs[2]) { segs[2].style.width = pc(faulted); segs[2].title = tip("Faulted", faulted); }
