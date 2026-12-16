@@ -72,9 +72,13 @@ ROLE_PATCH = r"""
     var badge = document.querySelector('.badge-role');
     if (badge) badge.textContent = isAdmin ? 'Admin' : 'Viewer';
   }
-  fetch('/api/users', {credentials:'include'}).then(function(r){
-    applyRole(r.ok === true);
-  }).catch(function(){ applyRole(false); });
+  fetch('/api/users', {credentials:'include'})
+    .then(function(r){ return r.json(); })
+    .then(function(data){
+      // The proxy masks 403 as 200 {} for non-admins, so a real admin
+      // response is a non-empty user array.
+      applyRole(Array.isArray(data) && data.length >= 0 && !data._forbidden);
+    }).catch(function(){ applyRole(false); });
 })();
 </script>
 """

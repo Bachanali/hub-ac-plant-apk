@@ -243,6 +243,17 @@ public final class LocalServer {
                 return;
             }
 
+            // A non-admin (Viewer) session must never see HTTP 403 noise in the UI.
+            // The admin-only endpoints stay protected on the server; the app simply
+            // treats a forbidden response as "no data" so the page keeps rendering.
+            boolean forbidden = (code == 403);
+
+            if (forbidden) {
+                writeSimple(out, 200, "application/json; charset=utf-8",
+                        "{\"_forbidden\":true}".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+
             StringBuilder head = new StringBuilder();
             head.append("HTTP/1.1 ").append(code).append(' ').append(reason(code)).append("\r\n");
             for (Map.Entry<String, List<String>> header : conn.getHeaderFields().entrySet()) {
