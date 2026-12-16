@@ -35,6 +35,34 @@ class Stub:
 
 
 # Fill the server-rendered name/title of a detail page from the list API.
+ROLE_PATCH = r"""
+<script>
+(function(){
+  // Default to the least-privileged role until the server confirms otherwise.
+  window.CURRENT_ROLE = 'Viewer';
+  window.IS_ADMIN = false;
+  if (typeof window.canEdit === 'function') {} else { window.canEdit = function(){ return false; }; }
+  var adminHrefs = ['/tag_mapping','/email_reports','/usermanagement','/plants'];
+  function applyRole(isAdmin){
+    window.CURRENT_ROLE = isAdmin ? 'Admin' : 'Viewer';
+    window.IS_ADMIN = isAdmin;
+    window.canEdit = function(){ return isAdmin; };
+    try { window._canWrite = isAdmin; } catch(e){}
+    // hide/show admin-only nav links
+    document.querySelectorAll('.nav a').forEach(function(a){
+      var href = (a.getAttribute('href')||'').split('?')[0];
+      if (adminHrefs.indexOf(href) >= 0) a.style.display = isAdmin ? '' : 'none';
+    });
+    var badge = document.querySelector('.badge-role');
+    if (badge) badge.textContent = isAdmin ? 'Admin' : 'Viewer';
+  }
+  fetch('/api/users', {credentials:'include'}).then(function(r){
+    applyRole(r.ok === true);
+  }).catch(function(){ applyRole(false); });
+})();
+</script>
+"""
+
 HEADING_PATCH = r"""
 <script>
 (function(){
@@ -163,11 +191,20 @@ def main():
         # Local pages handle the session natively; never navigate to /logout
         # over the network (that would show a browser error when offline).
         html = html.replace("window.location.replace('/logout');", "/* offline-safe */;")
+        # Default rendered pages assume Admin; neutralise the baked role so a
+        # Viewer never sees Admin UI before the runtime probe runs.
+        html = html.replace('window.CURRENT_ROLE = "Admin";', 'window.CURRENT_ROLE = "Viewer";')
+        html = html.replace('const IS_ADMIN = true;', 'const IS_ADMIN = false;')
+        html = html.replace('window._canWrite = true;', 'window._canWrite = false;')
+        if '</head>' in html:
+            html = html.replace('</head>', ROLE_PATCH + '</head>', 1)
         (WEB / (route + ".html")).write_text(html, encoding="utf-8")
         print("rendered", route + ".html")
 
     # "/" is the department overview.
     shutil.copyfile(WEB / "dept_overview.html", WEB / "index.html")
+    # ensure index.html also has role patch (already in dept_overview copy)
+
 
     shutil.copytree(SRC / "static", WEB / "static")
 

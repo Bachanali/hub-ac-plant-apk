@@ -1,6 +1,6 @@
 {
-  "versionCode": 18,
-  "versionName": "3.5",
-  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=3.5",
-  "notes": "Refresh web pages from latest repo (2026-12-16)"
+  "versionCode": 19,
+  "versionName": "3.6",
+  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=3.6",
+  "notes": "Runtime role detection: non-admin no longer sees admin UI"
 }
