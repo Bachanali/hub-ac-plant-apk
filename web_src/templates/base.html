@@ -174,26 +174,38 @@
       linear-gradient(180deg,#1f2a3d 0%,#141d2e 100%);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
   .ph-title{position:relative;background:linear-gradient(180deg,#283649,#131c2a);
-    padding:8px 14px 9px;display:flex;flex-direction:column;gap:3px;
-    justify-content:center;min-width:132px;border-bottom:2px solid #f59e0b}
+    padding:10px 16px 10px;display:flex;flex-direction:column;gap:6px;
+    justify-content:center;min-width:170px;border-bottom:2px solid #f59e0b}
   .ph-title::before{content:'';position:absolute;inset:0;pointer-events:none;
     background:
       linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/38px 38px,
       linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/38px 38px;
     -webkit-mask-image:linear-gradient(160deg,#000 25%,transparent 80%);
             mask-image:linear-gradient(160deg,#000 25%,transparent 80%)}
-  .ph-title .ph-eyebrow{position:relative;font-size:.58rem;font-weight:900;
-    letter-spacing:.18em;text-transform:uppercase;color:#e2e8f0;white-space:nowrap}
-  .ph-title .ph-date{position:relative;font-size:.55rem;color:#cbd5e1;font-weight:700;
-    font-family:'JetBrains Mono',monospace;white-space:nowrap}
-  .ph-title .ph-timer{display:flex;align-items:center;gap:9px;margin-top:3px;position:relative}
-  .ph-live{display:inline-flex;align-items:center;gap:5px;font-size:.55rem;
-    font-weight:900;letter-spacing:.13em;text-transform:uppercase;color:#6ee7b7}
+  .ph-title-top{position:relative;display:flex;align-items:center;gap:9px}
+  .ph-mark{width:28px;height:28px;border-radius:8px;flex:none;
+    display:inline-flex;align-items:center;justify-content:center;
+    color:#fbbf24;background:rgba(251,191,36,.10);
+    border:1px solid rgba(251,191,36,.28);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+  .ph-mark svg{width:15px;height:15px;display:block}
+  .ph-title .ph-eyebrow{position:relative;font-size:.78rem;font-weight:900;
+    letter-spacing:.10em;text-transform:uppercase;color:#f8fafc;white-space:nowrap;
+    line-height:1.1}
+  .ph-dt{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .ph-title .ph-date{font-size:.68rem;color:#e2e8f0;font-weight:700;
+    font-family:'JetBrains Mono',monospace;white-space:nowrap;letter-spacing:.02em}
+  .ph-title .ph-date:empty{display:none}
+  .ph-sep{width:3px;height:3px;border-radius:50%;background:#64748b;flex:none}
+  .ph-title .ph-date:empty + .ph-sep{display:none}
+  .ph-clock{font-family:'JetBrains Mono',monospace;font-size:.78rem;
+    color:#f1f5f9;font-weight:800;white-space:nowrap;letter-spacing:.02em}
+  .ph-live{display:inline-flex;align-items:center;gap:5px;font-size:.56rem;
+    font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:#6ee7b7;
+    margin-left:4px;padding-left:10px;border-left:1px solid rgba(255,255,255,.18)}
   .ph-live-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;
     box-shadow:0 0 7px rgba(34,197,94,.7);animation:phPulse 1.8s ease-in-out infinite}
   @keyframes phPulse{0%,100%{opacity:1}50%{opacity:.35}}
-  .ph-clock{font-family:'JetBrains Mono',monospace;font-size:.8rem;
-    color:#f8fafc;font-weight:800}
 
   .ph-cell{--mc:#94a3b8;position:relative;padding:10px 12px 9px;
     border-left:1px solid rgba(255,255,255,.45);background:none;
@@ -228,7 +240,7 @@
   /* count strip — DARK instrument status bar: graphite panel,
      hairline cells, glowing state values. Reads like hard-wired status
      display glass, not a web widget. */
-  .ph-counts{display:grid;grid-template-columns:repeat(6,1fr);gap:0;
+  .ph-counts{display:grid;grid-template-columns:repeat(7,1fr);gap:0;
     background:
       linear-gradient(rgba(255,255,255,.055) 1px, transparent 1px) 0 0/22px 22px,
       linear-gradient(90deg, rgba(255,255,255,.055) 1px, transparent 1px) 0 0/22px 22px,
@@ -259,7 +271,8 @@
   .ph-count.stop {--c:#38bdf8}
   .ph-count.fault{--c:#f87171}
   .ph-count.off  {--c:#cbd5e1}
-  .ph-count:nth-child(6){--c:#fbbf24}
+  .ph-count.disabled{--c:#fbbf24}
+  .ph-count.depts{--c:#fbbf24}
 
   @media (max-width:900px){
     .ph-rail{grid-template-columns:auto 1fr}
@@ -270,7 +283,7 @@
     .ph-spark{display:none}
     .ph-counts{grid-template-columns:repeat(3,1fr)}
     .ph-count:nth-child(n+4){border-top:1px solid rgba(255,255,255,.45)}
-    .ph-count:nth-child(4){border-left:0}}
+    .ph-count:nth-child(4),.ph-count:nth-child(7){border-left:0}}
   @media (prefers-reduced-motion: reduce){
     .ph-live-dot{animation:none}.ph-bar .seg{transition:none}.ph-count{transition:none}}
 
@@ -368,15 +381,19 @@
         </div>
         <div class="ph-rail">
           <div class="ph-title">
-            <span class="ph-eyebrow">Plant Overview</span>
-            <span class="ph-date" id="gvDate"></span>
-            <span class="ph-timer">
-              <span class="ph-live"><span class="ph-live-dot"></span>Live</span>
+            <div class="ph-title-top">
+              <span class="ph-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/></svg></span>
+              <span class="ph-eyebrow">AC PLANT OVERVIEW</span>
+            </div>
+            <div class="ph-dt">
+              <span class="ph-date" id="gvDate"></span>
+              <span class="ph-sep"></span>
               <span class="ph-clock" id="gvClock">--:--:--</span>
-            </span>
+              <span class="ph-live"><span class="ph-live-dot"></span>Live</span>
+            </div>
           </div>
           <div class="ph-cell">
-            <span class="ph-l">Power</span>
+            <span class="ph-l">Active Power</span>
             <span class="ph-v kw"><span id="gvKw">0.0</span><i>kW</i></span>
             <span class="ph-cellside">
               <svg class="ph-spark" id="gvSparkKw" viewBox="0 0 120 24" preserveAspectRatio="none"></svg>
@@ -384,7 +401,7 @@
             </span>
           </div>
           <div class="ph-cell">
-            <span class="ph-l">Current</span>
+            <span class="ph-l">Active Current</span>
             <span class="ph-v amp"><span id="gvAmp">0.0</span><i>A</i></span>
             <span class="ph-cellside">
               <svg class="ph-spark" id="gvSparkAmp" viewBox="0 0 120 24" preserveAspectRatio="none"></svg>
@@ -398,8 +415,11 @@
           </div>
         </div>
         <div class="ph-counts">
+          <button class="ph-count depts" onclick="location.href='/'"
+                  title="Open the dashboard">
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M1.5 14.5h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 14.5V4.5l5-3v13" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 14.5V8l-4-2.6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.6 6.3h.01M5.6 8.8h.01M5.6 11.3h.01M10.2 9.2h.01M10.2 11.3h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Departments</span></span><span class="v" id="gvDepts">0</span></button>
           <button class="ph-count" onclick="location.href='/vfd_monitor'" title="Show every drive">
-            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="2" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/></svg></span><span class="k">Drives</span></span><span class="v" id="gvDrives">0</span></button>
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="2" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/></svg></span><span class="k">Total Drives</span></span><span class="v" id="gvDrives">0</span></button>
           <button class="ph-count run" onclick="location.href='/vfd_monitor?state=run'" title="Running drives">
             <span class="kr"><span class="ic"><svg viewBox="0 0 16 16"><path d="M5.2 3.1 12.8 8l-7.6 4.9z" fill="currentColor"/></svg></span><span class="k">Running</span></span><span class="v" id="gvRun">0</span></button>
           <button class="ph-count stop" onclick="location.href='/vfd_monitor?state=stop'" title="Stopped drives">
@@ -408,9 +428,8 @@
             <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.9 15 13.7H1z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".95" fill="currentColor"/></svg></span><span class="k">Faulted</span></span><span class="v" id="gvFault">0</span></button>
           <button class="ph-count off" onclick="location.href='/vfd_monitor?state=offline'" title="Offline drives">
             <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M2 14 14 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4.6 8.2H2.9M13.1 8.2h-1.7M8 2.4v1.8M8 11.8v1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Offline</span></span><span class="v" id="gvOff">0</span></button>
-          <button class="ph-count" onclick="location.href='/'"
-                  title="Open the dashboard">
-            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M1.5 14.5h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 14.5V4.5l5-3v13" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 14.5V8l-4-2.6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.6 6.3h.01M5.6 8.8h.01M5.6 11.3h.01M10.2 9.2h.01M10.2 11.3h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Departments</span></span><span class="v" id="gvDepts">0</span></button>
+          <button class="ph-count disabled" onclick="location.href='/vfd_monitor?state=disabled'" title="Disabled drives">
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.6v5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4.6 4.1a5.2 5.2 0 1 0 6.8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Disabled</span></span><span class="v" id="gvDis">0</span></button>
         </div>
       </div>
     </div>

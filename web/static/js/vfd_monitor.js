@@ -199,8 +199,7 @@
       ? `<div class="vc-note"><span class="vc-pwr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.8v8.4"/><path d="M7.4 5.4a8 8 0 1 0 9.2 0"/></svg></span><b>OUT OF SERVICE</b><span class="vc-reason">${d.disable_note ? esc(d.disable_note) : "<i>No reason set</i>"}</span>${isAdminRole ? `<button class="vc-note-edit" onclick="event.stopPropagation();editDisableNote('device','${d.id}','${(d.disable_note || "").replace(/'/g, "\\'")}')" title="Disable reason likhein">\u270e Reason</button>` : ""}</div>`
       : "";
 
-    const alarmBanner = d.alarm
-      ? `<div class="vc-alarm">\u26a0 ${esc(d.alarm)}${vcAlarmTime(d)}</div>` : "";
+    const alarmBanner = `<div class="vc-alarm${d.alarm ? "" : " is-clear"}">${d.alarm ? `\u26a0 ${esc(d.alarm)}${vcAlarmTime(d)}` : `<span class="vc-alarm-ok">\u2713 No active fault</span>`}</div>`;
 
     const hist = pushHist(d.id, d.outfreq);
     // Current as a share of the highest current this drive has been seen at —
@@ -235,8 +234,6 @@
 
       ${stateOverlayHTML(st)}
 
-      ${alarmBanner}
-
       <div class="vc-primary">
         <div class="vc-dial">
           ${gauge(gv, d.setfreq, gmax, accent, gkey)}
@@ -265,12 +262,11 @@
               <span class="ll-v">${num(d.setfreq, 1)}</span><span class="ll-u">Hz</span>
             </div>
           </div>
-          <div class="vc-load"><span style="width:${loadPct.toFixed(0)}%;background:${accent}"></span></div>
           ${sparkline(hist, accent)}
         </div>
       </div>
 
-      <div class="vc-fins" aria-hidden="true"></div>
+      ${alarmBanner}
 
       <div class="vc-metrics">
         ${metric("Power", num(d.power, 1), "kW", "m-power")}
@@ -379,18 +375,24 @@
       spark.replaceWith(wrap.firstElementChild);
     }
 
-    // alarm banner appears / clears without rebuilding the card
+    // alarm banner (fixed slot) — toggle content, never add/remove (no layout shift)
     let banner = el.querySelector(".vc-alarm");
-    if (d.alarm && !banner) {
+    if (!banner) {
       banner = document.createElement("div");
-      banner.className = "vc-alarm";
-      banner.textContent = "\u26a0 " + d.alarm + vcAlarmTime(d);
-      el.querySelector(".vc-head").after(banner);
-    } else if (d.alarm && banner) {
+      banner.className = "vc-alarm is-clear";
+      banner.innerHTML = '<span class="vc-alarm-ok">\u2713 No active fault</span>';
+      const fins = el.querySelector(".vc-fins");
+      if (fins) fins.before(banner); else el.appendChild(banner);
+    }
+    if (d.alarm) {
       const t = "\u26a0 " + d.alarm + vcAlarmTime(d);
       if (banner.textContent !== t) banner.textContent = t;
-    } else if (!d.alarm && banner) {
-      banner.remove();
+      banner.classList.remove("is-clear");
+    } else {
+      if (!banner.classList.contains("is-clear")) {
+        banner.classList.add("is-clear");
+        banner.innerHTML = '<span class="vc-alarm-ok">\u2713 No active fault</span>';
+      }
     }
     const dir = el.querySelector(".vc-dir");
     if (dir) dir.textContent = (d.direction || "FWD") +
@@ -445,11 +447,13 @@
   };
 
   function setKpis(k) {
-    document.getElementById("kpiTotal").textContent = k.total || 0;
-    document.getElementById("kpiRun").textContent = k.running || 0;
-    document.getElementById("kpiStop").textContent = k.stopped || 0;
-    document.getElementById("kpiFault").textContent = k.faulted || 0;
-    document.getElementById("kpiOffline").textContent = k.offline || 0;
+    const setK = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+    setK("kpiTotal", k.total || 0);
+    setK("kpiRun", k.running || 0);
+    setK("kpiStop", k.stopped || 0);
+    setK("kpiFault", k.faulted || 0);
+    setK("kpiOffline", k.offline || 0);
+    setK("kpiDisabled", k.disabled || 0);
   }
 
   function syncDeptOptions() {

@@ -105,45 +105,33 @@
       ? `<div class="mc-unfix"><span>Drives without a department</span><button onclick="event.stopPropagation();deleteUnassigned()" title="Unassigned drives kisi department me daal kar ye group hatayein">\ud83d\uddd1 Assign &amp; Remove</button></div>`
       : "";
     const disNoteStrip = allDis
-      ? `<div class="mc-note"><span class="mc-pwr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.8v8.4"/><path d="M7.4 5.4a8 8 0 1 0 9.2 0"/></svg></span><b>OUT OF SERVICE</b><span class="mc-reason">${d.disable_note ? esc(d.disable_note) : "<i>No reason set</i>"}</span>${CAN_EDIT ? `<button class="mc-note-edit" onclick="event.stopPropagation();editDisableNote('dept','${esc(d.department).replace(/'/g, "\\'")}','${(d.disable_note || "").replace(/'/g, "\\'")}')" title="Disable reason likhein">\u270e Reason</button>` : ""}</div>`
+      ? `<div class="mc-note"><span class="mc-pwr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.8v8.4"/><path d="M7.4 5.4a8 8 0 1 0 9.2 0"/></svg></span><b>OUT OF SERVICE</b><span class="mc-reason">${d.disable_note ? esc(d.disable_note) : "<i>No reason set</i>"}</span>${CAN_EDIT ? `<button class="mc-note-edit" onclick="event.stopPropagation();editDisableNote('dept','${esc(d.department).replace(/'/g, "\\'")}','${(d.disable_note || "").replace(/'/g, "\\'")}')}" title="Disable reason likhein">\u270e Reason</button>` : ""}</div>`
       : "";
 
-    // The one thing an operator reads first: the department's state.
-    const chip = allDis ? `<span class="dc-chip dis"><i></i>DISABLED</span>`
-      : hasFault
-      ? `<span class="dc-chip bad"><i></i>${d.faulted} FAULT${d.faulted > 1 ? "S" : ""}</span>`
-      : allOff ? `<span class="dc-chip off"><i></i>OFFLINE</span>`
-               : `<span class="dc-chip ok"><i></i>RUNNING</span>`;
+    // availability bar covers the full fleet (including disabled)
+    const disN  = Number(d.disabled) || 0;
+    const denom = d.total;
+    const activeDen = Math.max(0, d.total - disN);
+    const avail = activeDen > 0 ? Math.round((d.running / activeDen) * 100) : 0;
 
-    // The fault zone is rendered on every card with a fixed height, so a fault
-    // appearing or clearing never changes card height, never re-flows the grid
-    // and never moves the trend / counts rows of its neighbours. Only the
-    // top fault is listed (the rest are counted inline); every other fault is
-    // still in the alarm popup / alarm log.
-    const showFault = hasFault && d.faults.length > 0;
-    const faultBlock = `
-      <div class="dc-faults${showFault ? "" : " is-clear"}">
-        ${showFault ? (() => {
-          const f = d.faults[0];
-          const val = (f.value != null) ? ` <b class="fx-val">${num(f.value, 1)}</b>` : "";
-          const durTxt = window.faultClockText ? faultClockText(f.since, f.duration_s)
-            : (f.duration_s != null ? fmtDur(f.duration_s) : "");
-          const dur = durTxt ? `<span class="fx-dur">${durTxt}</span>` : "";
-          const more = d.faults.length > 1
-            ? `<span class="dc-more" title="${d.faults.length - 1} more fault(s) in this department">+${d.faults.length - 1} more</span>` : "";
-          const full = `${f.drive} — ${f.fault}${f.value != null ? " " + num(f.value, 1) : ""}`;
-          return `<div class="dc-fault-row" title="${esc(full)}"
-            onclick="event.stopPropagation();location.href='/device/${f.device_id}'">
-            <span class="fd">${esc(f.drive)}</span>
-            <span class="fx">${esc(f.fault)}${val}</span>
-            ${dur}${more}
-          </div>`;
-        })() : `<span class="dc-clear">No active faults</span>`}
-      </div>`;
+    const st = allDis  ? { cls: "dis", txt: "DISABLED" }
+             : hasFault ? { cls: "bad", txt: `${d.faulted} FAULT${d.faulted > 1 ? "S" : ""}` }
+              : allOff ? { cls: "off", txt: "OFFLINE" }
+                       : { cls: "ok",  txt: "RUNNING" };
 
-    // disabled drives can never run — availability measures the active fleet
-    const denom = d.total - (Number(d.disabled) || 0);
-    const avail = denom > 0 ? Math.round((d.running / denom) * 100) : 0;
+    // alarm badge — icon + count; hover shows every alarm as a tooltip
+    let alarmBadge = "";
+    if (d.faults && d.faults.length) {
+      const lines = d.faults.map(f => {
+        let t = `${f.drive} \u2014 ${f.fault}`;
+        if (f.value != null) t += ` ${num(f.value, 1)}`;
+        if (window.faultClockText && f.since)
+          t += `  (${faultClockText(f.since, f.duration_s)})`;
+        return t;
+      }).join("\n");
+      alarmBadge = `<span class="mc-alarm" title="${esc(lines)}"
+        onclick="event.stopPropagation();location.href='/alarms'">\u26a0 ${d.faults.length}</span>`;
+    }
 
     return `
       <div class="dc-head">
@@ -153,49 +141,40 @@
         </div>
         <div class="dc-tt">
           <div class="dc-name truncate" title="${esc(d.department)}">${esc(d.department)}</div>
-          <div class="dc-sub">${d.total} drive${d.total === 1 ? "" : "s"}${d._rank === 1 && d.kw > 0 ? " · top load" : ""}</div>
+          <div class="dc-sub">${d.total} drive${d.total === 1 ? "" : "s"} \u00b7
+            <span class="mc-st ${st.cls}"><i></i>${st.txt}</span>
+          </div>
         </div>
-        ${chip}
+        ${alarmBadge}
       </div>
 
       ${disNoteStrip}${unStrip}${offOverlay}
 
-      <div class="dc-hero">
-        <div class="dc-hero-main">
+      <div class="mc-reads">
+        <div class="mc-read">
           <span class="dc-k">Total power</span>
-          <span class="dc-hero-val"><b>${num(d.kw, 1)}</b><i>kW</i></span>
-          <span class="dc-hero-sub">${d._share != null ? d._share.toFixed(0) + "% of plant load" : ""}</span>
+          <span class="mc-val"><b>${num(d.kw, 1)}</b><i>kW</i></span>
         </div>
-        <div class="dc-hero-side">${donut(d)}</div>
-      </div>
-
-      <div class="dc-sparkrow">
-        <span class="dc-k">Trend</span>
-        ${miniSpark(pushDept(d.department, d.kw), "#0e9f6e")}
-      </div>
-
-      <div class="dc-mid">
-        <div class="dc-mini">
+        <div class="mc-read mc-current">
           <span class="dc-k">Current</span>
-          <span class="dc-mini-val"><b style="color:#0e7490">${num(d.amp, 1)}</b><i>A</i></span>
-        </div>
-        <div class="dc-avail">
-          <span class="dc-k dc-krow">Availability <b class="dc-pct">${avail}%</b></span>
-          <div class="dc-availbar" title="Running ${d.running} · Stopped ${d.stopped} · Faulted ${d.faulted} · Offline ${d.offline} · Disabled ${Number(d.disabled) || 0}">
-            ${seg("#0e9f6e", d.running, denom)}${seg("#94a3b8", d.stopped, denom)}
-            ${seg("#e02424", d.faulted, denom)}${seg("#cbd5e1", d.offline, denom)}
-          </div>
+          <span class="mc-val"><b>${num(d.amp, 1)}</b><i>A</i></span>
         </div>
       </div>
 
-      ${faultBlock}
+      <div class="mc-avail">
+        <span class="dc-k dc-krow">Availability <b class="dc-pct">${avail}%</b></span>
+        <div class="dc-availbar" title="Running ${d.running} \u00b7 Stopped ${d.stopped} \u00b7 Faulted ${d.faulted} \u00b7 Offline ${d.offline} \u00b7 Disabled ${disN}">
+          ${seg("#0e9f6e", d.running, denom)}${seg("#94a3b8", d.stopped, denom)}
+          ${seg("#e02424", d.faulted, denom)}${seg("#cbd5e1", d.offline, denom)}${seg("#ca8a04", disN, denom)}
+        </div>
+      </div>
 
       <div class="dc-counts">
-        ${count(d, "Running", d.running, "run",     "#047857")}
-        ${count(d, "Stopped", d.stopped, "stop",    "#ef4444")}
-        ${count(d, "Faulted", d.faulted, "fault",   d.faulted ? "#b91c1c" : "#94a3b8")}
-        ${count(d, "Offline", d.offline, "offline", "#64748b")}
-        ${count(d, "Disabled", d.disabled, "disabled", "#ca8a04")}
+        ${iconCount(d, "run", d.running, "#047857")}
+        ${iconCount(d, "stop", d.stopped, "#38bdf8")}
+        ${iconCount(d, "fault", d.faulted, d.faulted ? "#b91c1c" : "#94a3b8")}
+        ${iconCount(d, "offline", d.offline, "#64748b")}
+        ${iconCount(d, "disabled", d.disabled, "#ca8a04")}
       </div>`;
   }
 
@@ -246,9 +225,11 @@
     const disNoteStrip = allDis
       ? `<div class="mc-note"><span class="mc-pwr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 2.8v8.4"/><path d="M7.4 5.4a8 8 0 1 0 9.2 0"/></svg></span><b>OUT OF SERVICE</b><span class="mc-reason">${d.disable_note ? esc(d.disable_note) : "<i>No reason set</i>"}</span>${CAN_EDIT ? `<button class="mc-note-edit" onclick="event.stopPropagation();editDisableNote('dept','${esc(d.department).replace(/'/g, "\\'")}','${(d.disable_note || "").replace(/'/g, "\\'")}')" title="Disable reason likhein">\u270e Reason</button>` : ""}</div>`
       : "";
-    // disabled drives can never run — availability measures the active fleet
-    const denom = d.total - (Number(d.disabled) || 0);
-    const avail    = denom > 0 ? Math.round((d.running / denom) * 100) : 0;
+    // availability bar covers the full fleet (including disabled)
+    const disN  = Number(d.disabled) || 0;
+    const denom = d.total;
+    const activeDen = Math.max(0, d.total - disN);
+    const avail = activeDen > 0 ? Math.round((d.running / activeDen) * 100) : 0;
 
     const st = allDis  ? { cls: "dis", txt: "DISABLED" }
              : hasFault ? { cls: "bad", txt: `${d.faulted} FAULT${d.faulted > 1 ? "S" : ""}` }
@@ -278,7 +259,6 @@
         <div class="dc-tt">
           <div class="dc-name truncate" title="${esc(d.department)}">${esc(d.department)}</div>
           <div class="dc-sub">${d.total} drive${d.total === 1 ? "" : "s"} \u00b7
-            <b class="mc-avail-pct">${avail}% avail</b> \u00b7
             <span class="mc-st ${st.cls}"><i></i>${st.txt}</span>
           </div>
         </div>
@@ -300,15 +280,15 @@
 
       <div class="mc-avail">
         <span class="dc-k dc-krow">Availability <b class="dc-pct">${avail}%</b></span>
-        <div class="dc-availbar" title="Running ${d.running} \u00b7 Stopped ${d.stopped} \u00b7 Faulted ${d.faulted} \u00b7 Offline ${d.offline} \u00b7 Disabled ${Number(d.disabled) || 0}">
+        <div class="dc-availbar" title="Running ${d.running} \u00b7 Stopped ${d.stopped} \u00b7 Faulted ${d.faulted} \u00b7 Offline ${d.offline} \u00b7 Disabled ${disN}">
           ${seg("#0e9f6e", d.running, denom)}${seg("#94a3b8", d.stopped, denom)}
-          ${seg("#e02424", d.faulted, denom)}${seg("#cbd5e1", d.offline, denom)}
+          ${seg("#e02424", d.faulted, denom)}${seg("#cbd5e1", d.offline, denom)}${seg("#ca8a04", disN, denom)}
         </div>
       </div>
 
       <div class="dc-counts">
         ${iconCount(d, "run", d.running, "#047857")}
-        ${iconCount(d, "stop", d.stopped, "#ef4444")}
+        ${iconCount(d, "stop", d.stopped, "#38bdf8")}
         ${iconCount(d, "fault", d.faulted, d.faulted ? "#b91c1c" : "#94a3b8")}
         ${iconCount(d, "offline", d.offline, "#64748b")}
         ${iconCount(d, "disabled", d.disabled, "#ca8a04")}
@@ -440,6 +420,7 @@
     const stop = Math.max(0, total - run - flt - off - dis);
     set("tStop", stop);
     set("tOff", off);
+    set("tDis", dis);
 
     // availability bar — sized against the ACTIVE fleet (disabled drives
     // are intentionally off, so the bar must reach full at 100%)

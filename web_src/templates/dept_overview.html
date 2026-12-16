@@ -18,15 +18,19 @@
         </div>
         <div class="ph-rail">
           <div class="ph-title">
-            <span class="ph-eyebrow">Plant Overview</span>
-            <span class="ph-date" id="phDate"></span>
-            <span class="ph-timer">
-              <span class="ph-live"><span class="ph-live-dot"></span>Live</span>
+            <div class="ph-title-top">
+              <span class="ph-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 12v.01M9 15v.01M9 18v.01"/></svg></span>
+              <span class="ph-eyebrow">AC PLANT OVERVIEW</span>
+            </div>
+            <div class="ph-dt">
+              <span class="ph-date" id="phDate"></span>
+              <span class="ph-sep"></span>
               <span class="ph-clock" id="phClock">--:--:--</span>
-            </span>
+              <span class="ph-live"><span class="ph-live-dot"></span>Live</span>
+            </div>
           </div>
           <div class="ph-cell">
-            <span class="ph-l">Power</span>
+            <span class="ph-l">Active Power</span>
             <span class="ph-v kw"><span id="tKw">0.0</span><i>kW</i></span>
             <span class="ph-cellside">
               <svg class="ph-spark" id="sparkKw" viewBox="0 0 120 24" preserveAspectRatio="none"></svg>
@@ -34,7 +38,7 @@
             </span>
           </div>
           <div class="ph-cell">
-            <span class="ph-l">Current</span>
+            <span class="ph-l">Active Current</span>
             <span class="ph-v amp"><span id="tAmp">0.0</span><i>A</i></span>
             <span class="ph-cellside">
               <svg class="ph-spark" id="sparkAmp" viewBox="0 0 120 24" preserveAspectRatio="none"></svg>
@@ -48,8 +52,11 @@
           </div>
         </div>
         <div class="ph-counts">
+    <button class="ph-count depts" onclick="document.getElementById('deptGrid').scrollIntoView({behavior:'smooth'})"
+                  title="Jump to the department cards">
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M1.5 14.5h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 14.5V4.5l5-3v13" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 14.5V8l-4-2.6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.6 6.3h.01M5.6 8.8h.01M5.6 11.3h.01M10.2 9.2h.01M10.2 11.3h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Departments</span></span><span class="v" id="tDepts">0</span></button>
           <button class="ph-count" onclick="location.href='/vfd_monitor'" title="Show every drive">
-            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="2" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/></svg></span><span class="k">Drives</span></span><span class="v" id="tDrives">0</span></button>
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16"><rect x="2" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="2" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="2" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/><rect x="8.6" y="8.6" width="5.4" height="5.4" rx="1.3" fill="currentColor"/></svg></span><span class="k">Total Drives</span></span><span class="v" id="tDrives">0</span></button>
           <button class="ph-count run" onclick="location.href='/vfd_monitor?state=run'" title="Running drives">
             <span class="kr"><span class="ic"><svg viewBox="0 0 16 16"><path d="M5.2 3.1 12.8 8l-7.6 4.9z" fill="currentColor"/></svg></span><span class="k">Running</span></span><span class="v" id="tRun">0</span></button>
           <button class="ph-count stop" onclick="location.href='/vfd_monitor?state=stop'" title="Stopped drives">
@@ -58,9 +65,8 @@
             <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.9 15 13.7H1z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6.2v3.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".95" fill="currentColor"/></svg></span><span class="k">Faulted</span></span><span class="v" id="tFault">0</span></button>
           <button class="ph-count off" onclick="location.href='/vfd_monitor?state=offline'" title="Offline drives">
             <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M2 14 14 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M4.6 8.2H2.9M13.1 8.2h-1.7M8 2.4v1.8M8 11.8v1.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Offline</span></span><span class="v" id="tOff">0</span></button>
-    <button class="ph-count" onclick="document.getElementById('deptGrid').scrollIntoView({behavior:'smooth'})"
-                  title="Jump to the department cards">
-            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M1.5 14.5h13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M3 14.5V4.5l5-3v13" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M13 14.5V8l-4-2.6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M5.6 6.3h.01M5.6 8.8h.01M5.6 11.3h.01M10.2 9.2h.01M10.2 11.3h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Departments</span></span><span class="v" id="tDepts">0</span></button>
+          <button class="ph-count disabled" onclick="location.href='/vfd_monitor?state=disabled'" title="Disabled drives">
+            <span class="kr"><span class="ic"><svg viewBox="0 0 16 16" fill="none"><path d="M8 1.6v5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4.6 4.1a5.2 5.2 0 1 0 6.8 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><span class="k">Disabled</span></span><span class="v" id="tDis">0</span></button>
         </div>
       </div>
 
@@ -165,10 +171,10 @@
 
   /* ── Department card — professional HMI tile ────────── */
   .dept-card{
-    position:relative;overflow:hidden;background:#fff;
+    position:relative;overflow:hidden;background:linear-gradient(180deg,#ffffff 0%,#f7f9fc 100%);
     display:flex;flex-direction:column;height:100%;
-    border:1px solid #94a3b8;border-radius:16px;cursor:pointer;
-    box-shadow:0 1px 2px rgba(15,23,42,.05),0 12px 28px -16px rgba(15,23,42,.16);
+    border:1px solid #8593a8;border-radius:16px;cursor:pointer;
+    box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(15,23,42,.05),0 12px 28px -16px rgba(15,23,42,.16);
     transition:transform .18s cubic-bezier(.4,0,.2,1),border-color .18s ease,box-shadow .18s ease;
     animation:dcIn .3s cubic-bezier(.4,0,.2,1) both;
   }
@@ -187,7 +193,8 @@
     text-transform:uppercase;color:#8b95a7}
 
   /* ── head: icon tile + name + status chip ───────────────── */
-  .dc-head{flex:none;display:flex;align-items:center;gap:9px;padding:13px 14px 0}
+  .dc-head{flex:none;display:flex;align-items:center;gap:9px;padding:14px 14px 10px;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--d-accent,#0e9f6e) 5%,transparent),transparent 100%)}
   .dc-ico{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;
     background:color-mix(in srgb,var(--d-accent,#0e9f6e) 12%,#fff);
     border:1px solid color-mix(in srgb,var(--d-accent,#0e9f6e) 32%,transparent);
@@ -208,7 +215,9 @@
   @keyframes dcPulse{0%,100%{opacity:1}50%{opacity:.3}}
 
   /* ── hero: big power readout + state donut ───────────── */
-  .dc-hero{flex:none;display:flex;align-items:center;gap:12px;padding:11px 14px 2px}
+  .dc-hero{flex:none;display:flex;align-items:center;gap:12px;margin:10px 12px 0;
+    padding:12px 12px;border-radius:12px;border:1px solid #d5dce7;
+    background:linear-gradient(180deg,#ffffff,#f8fafc);box-shadow:inset 0 1px 0 #fff}
   .dc-hero-main{flex:1;min-width:0}
   .dc-hero-val{display:flex;align-items:baseline;gap:4px;margin-top:4px}
   .dc-hero-val b{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.62rem;
@@ -227,14 +236,14 @@
   .dc-hero-side .dc-donut,.dc-hero-side .dc-donut svg{width:54px;height:54px}
 
   /* ── load trend ─────────────────────────────── */
-  .dc-sparkrow{flex:none;display:flex;align-items:center;gap:8px;padding:4px 14px 8px}
+  .dc-sparkrow{flex:none;display:flex;align-items:center;gap:8px;padding:8px 14px 2px}
   .dc-sparkrow .dc-k{flex:none}
   .dc-sparkrow .dc-spark{flex:1;height:18px;width:auto;margin-top:0;display:block}
 
   /* ── mid: current + availability (tinted zone) ──────── */
   .dc-mid{flex:none;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;
-    margin:0 10px;padding:9px 10px;border-radius:10px;background:var(--panel-2);
-    border:1px solid #b6c1cf}
+    margin:8px 12px 0;padding:10px 12px;border-radius:11px;background:#fff;
+    border:1px solid #d5dce7;box-shadow:inset 0 1px 0 #fff}
   .dc-mini-val{display:flex;align-items:baseline;gap:3px;margin-top:4px}
   .dc-mini-val b{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.05rem;
     line-height:1;font-variant-numeric:tabular-nums}
@@ -242,8 +251,8 @@
   .dc-krow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
   .dc-pct{font-family:'JetBrains Mono',monospace;font-weight:800;color:#334155;
     font-size:.62rem;font-variant-numeric:tabular-nums}
-  .dc-availbar{display:flex;height:6px;border-radius:99px;overflow:hidden;
-    background:#e2e8f0;margin-top:5px}
+  .dc-availbar{display:flex;height:7px;border-radius:99px;overflow:hidden;
+    background:#e2e8f0;margin-top:6px;box-shadow:inset 0 1px 2px rgba(15,23,42,.08)}
   .dc-availbar span{display:block;height:100%;transition:width .5s ease}
 
   /* ── fault strip — fixed height keeps the grid stable ──── */
@@ -268,13 +277,14 @@
 
   /* ── counts row ───────────────────────────────── */
   .dc-counts{flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:6px;
-    padding:8px 10px 9px;background:#fff;border-top:1px solid #94a3b8}
+    padding:10px 12px 12px;background:linear-gradient(180deg,#fff,#f6f8fb);
+    border-top:1px solid #d5dce7}
   .dc-count{position:relative;overflow:hidden;border:none;border-radius:9px;
     padding:7px 4px 8px;text-align:center;background:transparent;
     cursor:pointer;transition:filter .15s ease}
   .dc-count::before{content:'';position:absolute;left:0;right:0;top:0;height:3px;
     background:transparent}
-  .dc-count:hover{filter:brightness(.95)}
+  .dc-count:hover{filter:brightness(.97);transform:translateY(-1px)}
   .dc-count .c{display:block;font-size:.53rem;
     text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px;font-weight:900}
   .dc-count .n{display:block;font-family:'JetBrains Mono',monospace;font-weight:800;
@@ -287,9 +297,9 @@
   /* stopped = standby (cyan) — clearly different from offline (slate) */
   /* stopped = red too (lighter than fault's deep red — the glyph/label
      keeps them apart) */
-  .dc-count.st-stop  {background:#fef2f2;border:1px solid #fca5a5}
-  .dc-count.st-stop  .c{color:#b91c1c}
-  .dc-count.st-stop::before{background:#ef4444}
+  .dc-count.st-stop  {background:#f0f9ff;border:1px solid #7dd3fc}
+  .dc-count.st-stop  .c{color:#0369a1}
+  .dc-count.st-stop::before{background:#38bdf8}
   .dc-count.st-fault {background:#fee2e2;border:1px solid #f87171}
   .dc-count.st-fault .c{color:#991b1b}
   .dc-count.st-fault::before{background:#dc2626}
@@ -380,7 +390,8 @@
      colour. No strobe, no glow: each state holds still. The cards' DOM is
      refreshed every second (values change), so the toggle is driven
      from a small interval in the JS. */
-  .dc-count.blink{--blink:#ef4444}
+  .dc-count.blink{--blink:#38bdf8}
+  .dc-count.st-stop.blink{--blink:#38bdf8}
   .dc-count.st-fault.blink{--blink:#e02424}
   .dc-count.st-offline.blink{--blink:#5b7391}
   .dc-count.st-disabled.blink{--blink:#ca8a04}
@@ -410,7 +421,7 @@
      red-railed fault strip and layered surfaces. */
   #deptGrid.compact{gap:10px;
     grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
-  #deptGrid.compact .dept-card{border-radius:15px;border-color:#8593a8;
+  #deptGrid .dept-card{border-radius:15px;border-color:#8593a8;
     padding:12px 12px 0;display:flex;flex-direction:column;gap:9px;
     background:linear-gradient(180deg,#ffffff 0%,#f7f9fc 100%);
     box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(15,23,42,.05),
@@ -419,21 +430,21 @@
   /* head — a faint state wash ties the card to its accent colour */
   /* centered identity — icon far left, alarm badge far right,
      and the department name group truly centered between them */
-  #deptGrid.compact .dc-head{position:relative;justify-content:center;
+  #deptGrid .dc-head{position:relative;justify-content:center;
     padding:0 42px 0 38px;
     background:linear-gradient(180deg,
       color-mix(in srgb,var(--d-accent,#0e9f6e) 6%,transparent),transparent 74px);
     border-radius:14px 14px 0 0}
-  #deptGrid.compact .dc-ico{position:absolute;left:0;top:50%;transform:translateY(-50%);
+  #deptGrid .dc-ico{position:absolute;left:0;top:50%;transform:translateY(-50%);
     width:31px;height:31px;border-radius:9px;
     box-shadow:0 0 0 3px color-mix(in srgb,var(--d-accent,#0e9f6e) 10%,transparent)}
-  #deptGrid.compact .dc-ico svg{width:15px;height:15px}
-  #deptGrid.compact .dc-tt{text-align:center;flex:1;min-width:0}
-  #deptGrid.compact .mc-alarm{position:absolute;right:0;top:50%;
+  #deptGrid .dc-ico svg{width:15px;height:15px}
+  #deptGrid .dc-tt{text-align:center;flex:1;min-width:0}
+  #deptGrid .mc-alarm{position:absolute;right:0;top:50%;
     transform:translateY(-50%);margin-left:0}
-  #deptGrid.compact .dc-name{font-size:.85rem}
-  #deptGrid.compact .dc-sub{font-size:.58rem;margin-top:2px}
-  #deptGrid.compact .mc-avail-pct{font-weight:800;color:#334155}
+  #deptGrid .dc-name{font-size:.85rem}
+  #deptGrid .dc-sub{font-size:.58rem;margin-top:2px}
+  #deptGrid .mc-avail-pct{font-weight:800;color:#334155}
   /* inline status text with a pulsing dot (never crowds the name) */
   .mc-st{display:inline-flex;align-items:center;gap:4px;
     font-size:.54rem;font-weight:900;letter-spacing:.06em;text-transform:uppercase}
@@ -468,39 +479,39 @@
   .mc-val i{font-style:normal;font-size:.58rem;font-weight:800;color:#3f7a63;
     background:rgba(255,255,255,.65);border-radius:5px;padding:1px 5px}
   .mc-read.mc-current .mc-val i{color:#3b6c86}
-  #deptGrid.compact .dc-k{font-size:.5rem;letter-spacing:.12em;color:#6d7a8e}
+  #deptGrid .dc-k{font-size:.5rem;letter-spacing:.12em;color:#6d7a8e}
   /* the eye lands mid-card — readouts and availability centred */
-  #deptGrid.compact .mc-read{text-align:center}
-  #deptGrid.compact .mc-val{justify-content:center}
-  #deptGrid.compact .mc-avail .dc-krow{justify-content:center;gap:8px}
+  #deptGrid .mc-read{text-align:center}
+  #deptGrid .mc-val{justify-content:center}
+  #deptGrid .mc-avail .dc-krow{justify-content:center;gap:8px}
 
-  #deptGrid.compact .mc-avail{margin:0 2px 2px}
-  #deptGrid.compact .dc-availbar{height:6px;margin-top:4px;
+  #deptGrid .mc-avail{margin:0 2px 2px}
+  #deptGrid .dc-availbar{height:6px;margin-top:4px;
     box-shadow:inset 0 1px 2px rgba(15,23,42,.08)}
 
-  #deptGrid.compact .dc-counts{padding:7px 8px 8px;gap:5px;
+  #deptGrid .dc-counts{padding:7px 8px 8px;gap:5px;
     border-top-color:#8593a8;background:linear-gradient(180deg,#fff,#f6f8fb)}
   /* compact tiles stay QUIET until they blink: no tint, no border, no
      tick — only the icon carries its state colour; the flash (blink-on)
      is what brings the colour in. */
-  #deptGrid.compact .dc-count{display:inline-flex;align-items:center;
+  #deptGrid .dc-count{display:inline-flex;align-items:center;
     justify-content:center;gap:7px;padding:6px 4px;border-radius:8px;
     background:transparent;border:1px solid #cbd5e1}
-  #deptGrid.compact .dc-count::before{display:none}
-  #deptGrid.compact .dc-count .ic{display:inline-flex;align-items:center;
+  #deptGrid .dc-count::before{display:none}
+  #deptGrid .dc-count .ic{display:inline-flex;align-items:center;
     justify-content:center;flex:none;color:#64748b}
-  #deptGrid.compact .dc-count .ic svg{width:15px;height:15px;display:block}
-  #deptGrid.compact .dc-count.st-run .ic{color:#059669}
-  #deptGrid.compact .dc-count.st-stop .ic{color:#ef4444}
-  #deptGrid.compact .dc-count.st-fault .ic{color:#dc2626}
-  #deptGrid.compact .dc-count.st-offline .ic{color:#64748b}
-  #deptGrid.compact .dc-count.st-disabled .ic{color:#ca8a04}
-  #deptGrid.compact .dc-count .n{color:#334155!important;font-size:.88rem}
+  #deptGrid .dc-count .ic svg{width:15px;height:15px;display:block}
+  #deptGrid .dc-count.st-run .ic{color:#059669}
+  #deptGrid .dc-count.st-stop .ic{color:#38bdf8}
+  #deptGrid .dc-count.st-fault .ic{color:#dc2626}
+  #deptGrid .dc-count.st-offline .ic{color:#64748b}
+  #deptGrid .dc-count.st-disabled .ic{color:#ca8a04}
+  #deptGrid .dc-count .n{color:#334155!important;font-size:.88rem}
   /* the LIT state wins here — these ID rules outrank the quiet ones above */
-  #deptGrid.compact .dc-count.blink-on{background:var(--blink,#6d7c93);
+  #deptGrid .dc-count.blink-on{background:var(--blink,#6d7c93);
     border-color:var(--blink,#6d7c93)!important}
-  #deptGrid.compact .dc-count.blink-on .ic{color:#fff!important}
-  #deptGrid.compact .dc-count.blink-on .n{color:#fff!important}
+  #deptGrid .dc-count.blink-on .ic{color:#fff!important}
+  #deptGrid .dc-count.blink-on .n{color:#fff!important}
 
   /* ── state drill-down popup (count tiles) ──────────────────────── */
   #statePanel{display:none;position:fixed;inset:0;z-index:10000;
@@ -511,7 +522,7 @@
   .sd-icon{display:grid;place-items:center;width:38px;height:38px;flex:none;
     border-radius:11px;background:#f1f5f9;border:1px solid var(--line);font-size:1rem}
   .sd-icon.run    {background:#ecfdf5;border-color:#a7f3d0;color:#059669}
-  .sd-icon.stop   {background:#fef2f2;border-color:#fecaca;color:#ef4444}
+  .sd-icon.stop   {background:#f0f9ff;border-color:#bae6fd;color:#0284c7}
   .sd-icon.fault  {background:#fef2f2;border-color:#fecaca;color:#dc2626}
   .sd-icon.offline{background:#f1f5f9;border-color:#94a3b8;color:#475569}
   .sd-icon.disabled{background:#fefce8;border-color:#fde047;color:#ca8a04}
@@ -521,7 +532,7 @@
   .sd-row:hover{background:#f6f8fb;box-shadow:var(--shadow-sm);transform:translateX(2px)}
   .sd-dot{width:9px;height:9px;border-radius:50%;flex:none}
   .sd-dot.run{background:#059669}
-  .sd-dot.stop{background:#ef4444}
+  .sd-dot.stop{background:#38bdf8}
   .sd-dot.fault{background:#dc2626;animation:dcPulse .9s ease-in-out infinite}
   .sd-dot.offline{background:#94a3b8}
   .sd-dot.disabled{background:#eab308}

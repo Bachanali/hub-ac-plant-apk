@@ -160,6 +160,60 @@ function _axisFor(name) {
 }
 
 /* ── Init ────────────────────────────────────────────────────────── */
+
+async function pollDeviceFault(){
+  if(!_devId) return;
+  try{
+    const j = await fetch('/api/alarms/active', {cache:'no-store'}).then(r=>r.json());
+    const rows = (j.active || []).filter(a => Number(a.device_id) === Number(_devId));
+    const hasFault = rows.length > 0;
+    window._devAlarmFault = hasFault;
+    const a = rows[0];
+
+    // show fault inside the DOP/LCD meter (always visible)
+    const row = document.getElementById('lcdFaultRow');
+    const nameEl = document.getElementById('lcdFaultName');
+    const codeEl = document.getElementById('lcdFaultCode');
+    const lblEl = document.getElementById('lcdFaultLabel');
+    if(row){
+      row.style.display = 'flex';
+      if(hasFault){
+        let label = (a && (a.label || a.tag)) || 'Fault';
+        const devName = (a && a.device) || '';
+        if(devName) label = label.replace(devName, '').replace(/^[\s\-—:]+/, '').trim();
+        if(a && a.tag === '__COMM__') label = 'Communication Lost — Offline';
+        if(a && a.tag === '__STATUS__') label = 'Drive Stopped';
+        row.style.background = '#7f1d1d';
+        row.style.border = '1px solid #f87171';
+        if(lblEl){ lblEl.textContent='FAULT'; lblEl.style.color='#fecaca'; }
+        if(nameEl){ nameEl.textContent = label || 'Fault'; nameEl.style.color='#ffffff'; }
+        if(codeEl){ codeEl.textContent = (a && a.tag && !a.tag.startsWith('__') && a.value != null) ? Number(a.value).toFixed(2) : 'ALM'; codeEl.style.background='#dc2626'; }
+      } else {
+        row.style.background = '#14532d';
+        row.style.border = '1px solid #4ade80';
+        if(lblEl){ lblEl.textContent='STATUS'; lblEl.style.color='#bbf7d0'; }
+        if(nameEl){ nameEl.textContent = 'No active fault'; nameEl.style.color='#ffffff'; }
+        if(codeEl){ codeEl.textContent = 'OK'; codeEl.style.background='#16a34a'; }
+      }
+    }
+
+    // also turn on ALM/fault indicators in the meter
+    const lamp = (id,on,cls='on')=>{
+      const el=document.getElementById(id); if(!el) return;
+      el.classList.toggle(cls, !!on);
+    };
+    if(hasFault){
+      lamp('lampAlm', true);
+      lamp('stFault', true, 'bad');
+      lamp('stReady', false);
+      const rdy=document.getElementById('lcdRdy');
+      if(rdy) rdy.textContent='ALM';
+    }
+    // when no alarm, leave _refreshDOP's own state as-is (it runs from live tags)
+  }catch(e){
+    /* keep last state on transient error */
+  }
+}
 async function initDeviceDetail(devId){
   _devId = devId;
   // Fetch the FULL tag list for this device from config, so every tag always
@@ -192,6 +246,8 @@ async function initDeviceDetail(devId){
   // always render even if chart setup hits a problem.
   pollLive();
   setInterval(pollLive, 1500);
+  pollDeviceFault();
+  setInterval(pollDeviceFault, 5000);
   // Refresh trend every 60s ONLY while showing a live "today" window (keeps the
   // line growing and rolls over at midnight). A past date range the user picked
   // is left untouched — no refresh, no snapping to today.
@@ -492,6 +548,7 @@ function _updateOperator(entries){
   const amp =pick('outputcurrent','outcurrent','outputamp','outamp');
   const volt=pick('outputvoltage','outvoltage','motorvoltage');
   const s=_driveStatus(entries);
+  const faultOn = (s.state==='fault') || !!window._devAlarmFault;
 
   const put=(id,v,dp)=>{ const el=document.getElementById(id);
     if(el) el.textContent=(v==null?'--.--':Number(v).toFixed(dp)); };
@@ -502,15 +559,38 @@ function _updateOperator(entries){
     clk.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
   const dir=document.getElementById('lcdDir'); if(dir) dir.textContent=s.dir;
   const rdy=document.getElementById('lcdRdy');
-  if(rdy) rdy.textContent = s.state==='fault' ? 'ALM' : (s.state==='run' ? 'Run' : 'Rdy');
+  if(rdy) rdy.textContent = faultOn ? 'ALM' : (s.state==='run' ? 'Run' : 'Rdy');
 
   const lamp=(id,on,cls)=>{ const el=document.getElementById(id); if(!el) return;
     el.classList.toggle('on', !!on); if(cls) el.classList.add(cls); };
   lamp('lampRun', s.state==='run');
-  lamp('lampAlm', s.state==='fault');
-  lamp('stReady', s.state!=='fault');
+  lamp('lampAlm', faultOn);
+  lamp('stReady', !faultOn);
   lamp('stRunning', s.state==='run');
   lamp('stRev', s.dir==='REV', 'warn');
+  lamp('stFault', faultOn, 'bad');
+
+  // basic fault row fallback (pollDeviceFault gives full detail)
+  if(!window._devAlarmFault){
+    const fRow=document.getElementById('lcdFaultRow');
+    const fName=document.getElementById('lcdFaultName');
+    const fCode=document.getElementById('lcdFaultCode');
+    const lblEl=document.getElementById('lcdFaultLabel');
+    if(fRow){
+      fRow.style.display='flex';
+      if(faultOn){
+        fRow.style.background='#7f1d1d'; fRow.style.border='1px solid #f87171';
+        if(lblEl){ lblEl.textContent='FAULT'; lblEl.style.color='#fecaca'; }
+        if(fName){ fName.textContent = s.fault ? ('Fault Code ' + s.fault) : 'Drive fault'; fName.style.color='#ffffff'; }
+        if(fCode){ fCode.textContent = s.fault ? String(s.fault) : 'ALM'; fCode.style.background='#dc2626'; }
+      } else {
+        fRow.style.background='#14532d'; fRow.style.border='1px solid #4ade80';
+        if(lblEl){ lblEl.textContent='STATUS'; lblEl.style.color='#bbf7d0'; }
+        if(fName){ fName.textContent='No active fault'; fName.style.color='#ffffff'; }
+        if(fCode){ fCode.textContent='OK'; fCode.style.background='#16a34a'; }
+      }
+    }
+  }
   lamp('stFault', s.state==='fault', 'bad');
 }
 

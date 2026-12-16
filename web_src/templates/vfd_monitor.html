@@ -6,30 +6,6 @@
 {% block content %}
 <div class="space-y-4">
 
-  <!-- Summary KPIs -->
-  <div class="grid grid-cols-2 md:grid-cols-5 gap-3" id="vfdKpis">
-    <button class="kpi-tile" data-st="" onclick="pickState('')">
-      <span class="kt-l">Total Drives</span>
-      <span class="kt-v" id="kpiTotal">0</span>
-    </button>
-    <button class="kpi-tile k-run" data-st="run" onclick="pickState('run')">
-      <span class="kt-l">Running</span>
-      <span class="kt-v" id="kpiRun">0</span>
-    </button>
-    <button class="kpi-tile k-stop" data-st="stop" onclick="pickState('stop')">
-      <span class="kt-l">Stopped</span>
-      <span class="kt-v" id="kpiStop">0</span>
-    </button>
-    <button class="kpi-tile k-fault" data-st="fault" onclick="pickState('fault')">
-      <span class="kt-l">Faulted</span>
-      <span class="kt-v" id="kpiFault">0</span>
-    </button>
-    <button class="kpi-tile k-off" data-st="offline" onclick="pickState('offline')">
-      <span class="kt-l">Offline</span>
-      <span class="kt-v" id="kpiOffline">0</span>
-    </button>
-  </div>
-
   <!-- Filters -->
   <div class="panel rounded-lg p-2 flex flex-wrap gap-2 items-center" data-alarm-bar>
     <a href="/" class="btn btn-secondary text-xs px-3 py-1.5">← Departments</a>
@@ -48,6 +24,7 @@
       <button data-st="fault" class="btn btn-secondary text-xs px-3 py-1.5 vfd-fbtn">Faulted</button>
       <button data-st="stop" class="btn btn-secondary text-xs px-3 py-1.5 vfd-fbtn">Stopped</button>
       <button data-st="offline" class="btn btn-secondary text-xs px-3 py-1.5 vfd-fbtn">Offline</button>
+      <button data-st="disabled" class="btn btn-secondary text-xs px-3 py-1.5 vfd-fbtn">Disabled</button>
     </div>
     <span class="ml-auto flex items-center gap-2">
       <button id="vfdCustomBtn" class="btn btn-secondary text-xs px-3 py-1.5 hidden"
@@ -119,6 +96,7 @@
   .kpi-tile.k-fault{border-left-color:#e02424}  .kpi-tile.k-fault .kt-v{color:#e02424}
   .kpi-tile.k-stop {border-left-color:#94a3b8}
   .kpi-tile.k-off  {border-left-color:#cbd5e1}  .kpi-tile.k-off .kt-v{color:#8b95a7}
+  .kpi-tile.k-dis  {border-left-color:#ca8a04}  .kpi-tile.k-dis .kt-v{color:#ca8a04}
 
   /* The selected state filter must be unmistakable — it beats the generic
      button colours, and each state keeps its own signal colour. */
@@ -150,6 +128,10 @@
     background:linear-gradient(180deg,#78829a,#4b5563) !important;border-color:#374151 !important;
     box-shadow:0 0 0 3px rgba(75,85,99,.18), 0 3px 8px rgba(75,85,99,.28) !important}
   .vfd-fbtn[data-st="offline"].active::after{border-top-color:#4b5563}
+  .vfd-fbtn[data-st="disabled"].active{
+    background:linear-gradient(180deg,#eab308,#a16207) !important;border-color:#854d0e !important;
+    box-shadow:0 0 0 3px rgba(161,98,7,.20), 0 3px 8px rgba(161,98,7,.32) !important}
+  .vfd-fbtn[data-st="disabled"].active::after{border-top-color:#a16207}
 
   /* ── Drive card: a small instrument panel ──────────────────── */
   .vfd-card{
@@ -281,18 +263,24 @@
     letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:.15s}
   .vc-note-edit:hover{background:#fef3c7;border-color:#ca8a04;color:#854d0e}
   .vc-alarm{
-    flex:none;margin:10px 15px 0 18px;padding:6px 10px;border-radius:9px;
+    flex:none;margin:0 12px 0 14px;padding:5px 10px;border-radius:9px;
+    min-height:28px;box-sizing:border-box;
     background:linear-gradient(90deg,#fef2f2,#fffdfb 70%);
     border:1px solid #fecaca;border-left:3px solid #e02424;color:#b91c1c;
     font-size:.68rem;font-weight:700;display:flex;align-items:center;gap:6px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   }
+  .vc-alarm.is-clear{
+    background:linear-gradient(90deg,#f0fdf4,#f8fffa 70%);
+    border:1px solid #bbf7d0;border-left:3px solid #22c55e;color:#15803d;
+  }
+  .vc-alarm-ok{font-weight:700;letter-spacing:.01em}
 
   /* ── The signature: dial + readout side by side ─────────────── */
-  .vc-primary{flex:1 1 auto;display:flex;align-items:center;gap:14px;padding:12px 15px 13px 18px}
+  .vc-primary{flex:1 1 auto;display:flex;align-items:center;gap:12px;padding:10px 12px 10px 14px}
 
-  .vc-dial{position:relative;width:82px;height:82px;flex:none}
-  .vc-gauge{width:82px;height:82px;display:block}
+  .vc-dial{position:relative;width:72px;height:72px;flex:none}
+  .vc-gauge{width:72px;height:72px;display:block}
   .vc-gauge .g-face{fill:#f2f5f2;stroke:#c9d4cd;stroke-width:1}
   .vc-gauge .g-track{stroke:#e0e8e1}
   .vc-gauge .g-val{transition:stroke-dashoffset .5s cubic-bezier(.34,1.2,.64,1)}
@@ -305,12 +293,12 @@
     align-items:center;justify-content:center;pointer-events:none}
   /* The reading sits inside a small dial, so it shrinks as digits grow —
      otherwise long values (1121 RPM, 562 V) ran over the scale. */
-  .vc-hz{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.35rem;
+  .vc-hz{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:1.2rem;
     line-height:1;color:var(--c-value,var(--txt));letter-spacing:-.04em;
-    font-variant-numeric:tabular-nums;max-width:58px;text-align:center}
-  .vc-hz.d4{font-size:1.08rem}
-  .vc-hz.d5{font-size:.92rem}
-  .vc-hz.d6{font-size:.78rem}
+    font-variant-numeric:tabular-nums;max-width:52px;text-align:center}
+  .vc-hz.d4{font-size:1rem}
+  .vc-hz.d5{font-size:.86rem}
+  .vc-hz.d6{font-size:.74rem}
   .vc-hzu{font-size:.55rem;color:var(--c-label,#94a3b8);font-weight:700;
     letter-spacing:.14em;margin-top:3px}
 
@@ -320,7 +308,7 @@
   .vc-lcd{position:relative;border-radius:8px;
     background:linear-gradient(180deg,#e9f2e7,#d6e4d4);
     border:1px solid #a3b6a4;
-    padding:6px 9px;font-family:'JetBrains Mono',monospace;
+    padding:5px 8px;font-family:'JetBrains Mono',monospace;
     box-shadow:inset 0 1px 4px rgba(31,51,38,.18),inset 0 0 0 1px rgba(255,255,255,.35)}
   .vc-live-dot{position:absolute;top:6px;right:7px;width:5px;height:5px;border-radius:50%;
     background:#94a3b8}
@@ -349,38 +337,32 @@
   /* ── Metric foot ───────────────────────────────────────────── */
   .vc-metrics{
     flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;
-    padding:8px 10px 10px;background:#fff;
-    border-top:1px solid #94a3b8;
+    padding:8px 10px 10px;background:linear-gradient(180deg,#f8fafc,#f1f5f9);
+    border-top:1px solid #d5dce7;
   }
-  .vfd-metric{padding:7px 4px 8px;text-align:center;border-radius:9px;
-    background:linear-gradient(180deg,#ffffff,#f2f6fb);
-    border:1px solid #c9d4e0}
-  /* each measurement keeps its own signal colour — a spec plate with life */
-  .vfd-metric.m-power{background:linear-gradient(180deg,#ecfdf5,#d8f3e6);border-color:#6ee7b7}
-  .vfd-metric.m-power .l{color:#047857}
+  .vfd-metric{position:relative;padding:7px 4px 7px;text-align:center;border-radius:9px;
+    background:#fff;border:1px solid #dbe3ee;box-shadow:0 1px 2px rgba(15,23,42,.04);
+    overflow:hidden}
+  .vfd-metric::before{content:'';position:absolute;left:10px;right:10px;top:0;height:3px;
+    border-radius:0 0 3px 3px;background:#94a3b8}
+  .vfd-metric .l{display:block;color:#64748b;font-size:.52rem;
+    text-transform:uppercase;letter-spacing:.10em;margin-bottom:4px;font-weight:800}
+  .vfd-metric .v{font-family:'JetBrains Mono',monospace;font-weight:800;
+    font-size:.96rem;color:#0f172a;font-variant-numeric:tabular-nums;line-height:1}
+  .vfd-metric .u{color:#94a3b8;font-size:.56rem;font-weight:700;margin-left:2px}
+  /* each measurement keeps its own signal colour */
+  .vfd-metric.m-power::before{background:#10b981}
   .vfd-metric.m-power .v{color:#047857}
-  .vfd-metric.m-power .u{color:#047857;opacity:.7}
-  .vfd-metric.m-volt {background:linear-gradient(180deg,#eff6ff,#dbeafe);border-color:#93c5fd}
-  .vfd-metric.m-volt .l{color:#1d4ed8}
-  .vfd-metric.m-volt .v{color:#1e40af}
-  .vfd-metric.m-volt .u{color:#1d4ed8;opacity:.7}
-  .vfd-metric.m-dc   {background:linear-gradient(180deg,#ecfeff,#cffafe);border-color:#67e8f9}
-  .vfd-metric.m-dc .l{color:#0e7490}
+  .vfd-metric.m-volt::before{background:#3b82f6}
+  .vfd-metric.m-volt .v{color:#1d4ed8}
+  .vfd-metric.m-dc::before{background:#06b6d4}
   .vfd-metric.m-dc .v{color:#0e7490}
-  .vfd-metric.m-dc .u{color:#0e7490;opacity:.7}
-  .vfd-metric.m-temp{background:linear-gradient(180deg,#fffbeb,#fef3c7);border-color:#fcd34d}
-  .vfd-metric.m-temp .l{color:#b45309}
+  .vfd-metric.m-temp::before{background:#f59e0b}
   .vfd-metric.m-temp .v{color:#b45309}
-  .vfd-metric.m-temp .u{color:#b45309;opacity:.7}
   /* cooling fins — the vent grille strip that reads "inverter" */
   .vc-fins{flex:none;height:8px;margin:0 15px 8px;border-radius:3px;
     border:1px solid rgba(148,163,184,.30);
     background:repeating-linear-gradient(90deg,rgba(71,85,105,.13) 0 2px,transparent 2px 7px)}
-  .vfd-metric .l{display:block;color:var(--c-label,#8b95a7);font-size:.55rem;
-    text-transform:uppercase;letter-spacing:.08em;margin-bottom:2px;font-weight:700}
-  .vfd-metric .v{font-family:'JetBrains Mono',monospace;font-weight:800;
-    font-size:.9rem;color:var(--c-value,#1e293b);font-variant-numeric:tabular-nums}
-  .vfd-metric .u{color:var(--c-label,#94a3b8);font-size:.6rem;font-weight:600}
 
   /* Arrange mode */
   #vfdGrid.arranging .vfd-card{cursor:grab;outline:2px dashed var(--amber);outline-offset:2px}

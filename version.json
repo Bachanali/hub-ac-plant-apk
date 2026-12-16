@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "3.4",
-  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=3.4",
-  "notes": "Fix device/dept detail rendering by id; v3.4"
+  "versionCode": 18,
+  "versionName": "3.5",
+  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=3.5",
+  "notes": "Refresh web pages from latest repo (2026-12-16)"
 }

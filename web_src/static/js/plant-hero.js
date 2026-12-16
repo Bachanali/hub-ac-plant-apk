@@ -81,6 +81,7 @@
     set("gvStop", stopped);
     set("gvFault", faulted);
     set("gvOff", offline);
+    set("gvDis", disabled);
     set("gvDepts", rows.length);
 
     const bar = document.getElementById("gvAvailBar");

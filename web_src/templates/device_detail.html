@@ -66,6 +66,12 @@
             <span class="lr-code">U1-06</span><span class="lr-name">Output Voltage</span>
             <span class="lr-val" id="lcdVolt">0.00</span><span class="lr-u">V</span>
           </div>
+          <div class="lcd-row" id="lcdFaultRow" style="display:flex;margin-top:6px;padding:8px 10px;border-radius:8px;
+            background:#14532d;border:1px solid #4ade80;align-items:center;gap:8px">
+            <span class="lr-code" id="lcdFaultLabel" style="color:#bbf7d0;font-weight:900;letter-spacing:.10em;flex:none">STATUS</span>
+            <span class="lr-name" id="lcdFaultName" style="color:#ffffff;font-weight:800;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.78rem">No active fault</span>
+            <span class="lr-val" id="lcdFaultCode" style="color:#fff;font-size:.76rem;font-weight:900;background:#16a34a;padding:3px 10px;border-radius:999px;letter-spacing:.02em;flex:none">OK</span>
+          </div>
         </div>
         <div class="dop-plate">{{ device.name }}</div>
         <div class="dop-status">
