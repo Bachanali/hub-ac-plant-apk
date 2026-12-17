@@ -87,11 +87,15 @@
     }).join("");
   }
 
+  let _busy = false;
   async function refresh() {
+    if (document.hidden || _busy) return;
+    _busy = true;
     try {
       const j = await fetch("/api/alarms/active", { cache: "no-store" }).then(r => r.json());
       ALARMS = Array.isArray(j.active) ? j.active : [];
     } catch (e) { /* keep the last reading on a transient hiccup (e.g. login page) */ }
+    finally { _busy = false; }
     const n = visible().length;
     const btn = document.getElementById("globalAlarmBtn");
     const cnt = document.getElementById("globalAlarmCount");

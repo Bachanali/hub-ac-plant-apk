@@ -103,12 +103,16 @@
       { weekday: "short", day: "2-digit", month: "short" }));
   }
 
+  let _busy = false;
   async function poll() {
+    if (_busy) return;
+    _busy = true;
     try {
       const j = await fetch("/api/departments/vfd-summary",
         { cache: "no-store" }).then(r => r.json());
       render(j);
     } catch (e) { /* keep the last reading on a transient hiccup */ }
+    finally { _busy = false; }
   }
 
   document.addEventListener("DOMContentLoaded", () => {
@@ -117,6 +121,7 @@
     const wrap = document.getElementById("gvWrap");
     if (!wrap) return;
     wrap.style.display = "";
+    if (timer) { clearInterval(timer); timer = null; }
     poll();
     timer = setInterval(poll, POLL_MS);
   });

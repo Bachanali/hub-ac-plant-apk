@@ -161,8 +161,10 @@ function _axisFor(name) {
 
 /* ── Init ────────────────────────────────────────────────────────── */
 
+let _pollFaultBusy = false;
 async function pollDeviceFault(){
-  if(!_devId) return;
+  if(!_devId || _pollFaultBusy) return;
+  _pollFaultBusy = true;
   try{
     const j = await fetch('/api/alarms/active', {cache:'no-store'}).then(r=>r.json());
     const rows = (j.active || []).filter(a => Number(a.device_id) === Number(_devId));
@@ -212,6 +214,8 @@ async function pollDeviceFault(){
     // when no alarm, leave _refreshDOP's own state as-is (it runs from live tags)
   }catch(e){
     /* keep last state on transient error */
+  } finally {
+    _pollFaultBusy = false;
   }
 }
 async function initDeviceDetail(devId){
@@ -244,10 +248,12 @@ async function initDeviceDetail(devId){
   if(yEl){ for(let y=now.getFullYear();y>=now.getFullYear()-5;y--){const o=document.createElement('option');o.value=y;o.textContent=y;yEl.appendChild(o);} }
   // Start live tag polling FIRST and independently, so the instrument panels
   // always render even if chart setup hits a problem.
+  if (window.__devPollTimer) { clearInterval(window.__devPollTimer); window.__devPollTimer = null; }
+  if (window.__devFaultTimer) { clearInterval(window.__devFaultTimer); window.__devFaultTimer = null; }
   pollLive();
-  setInterval(pollLive, 1500);
+  window.__devPollTimer = setInterval(pollLive, 1500);
   pollDeviceFault();
-  setInterval(pollDeviceFault, 5000);
+  window.__devFaultTimer = setInterval(pollDeviceFault, 5000);
   // Refresh trend every 60s ONLY while showing a live "today" window (keeps the
   // line growing and rolls over at midnight). A past date range the user picked
   // is left untouched — no refresh, no snapping to today.
@@ -274,7 +280,11 @@ function _tagGroup(name){
   return 'other';
 }
 
+let _pollLiveBusy = false;
 async function pollLive(){
+  if(!_devId || _pollLiveBusy) return;
+  _pollLiveBusy = true;
+  try {
   const d = await fetch(`/api/device/${_devId}/live`).then(r=>r.json()).catch(()=>({}));
   const tags  = d.tags || {};
   const badge = document.getElementById('onlineBadge');
@@ -339,6 +349,8 @@ async function pollLive(){
       }
     });
   }
+  } catch(e) { /* keep last render */ }
+  finally { _pollLiveBusy = false; }
 }
 
 function _heroColor(name){

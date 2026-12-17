@@ -481,8 +481,10 @@
 
   // (The plant fault strip was removed — the alarm popup reports faults.)
 
+  let _polling = false;
   async function poll() {
-    if (ARRANGING) return;                        // don't disturb a drag
+    if (ARRANGING || _polling) return;            // don't disturb a drag / overlap
+    _polling = true;
     try {
       const j = await fetch("/api/departments/vfd-summary", { cache: "no-store" })
         .then(r => r.json());
@@ -502,6 +504,7 @@
       flashBlinkTiles();     // lit phase starts the instant cards exist
 
     } catch (e) { /* keep last view */ }
+    finally { _polling = false; }
   }
 
   /* ---- plant filter ------------------------------------------- */
@@ -795,6 +798,7 @@
   window.deptInit = function () {
     // Plant list first so the very first poll is already filtered.
     const start = () => {
+      if (timer) { clearInterval(timer); timer = null; }
       poll();
       timer = setInterval(poll, 1000);
     };

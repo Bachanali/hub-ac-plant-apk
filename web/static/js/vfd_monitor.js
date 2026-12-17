@@ -477,7 +477,10 @@
     }
   }
 
+  let _polling = false;
   async function poll() {
+    if (_polling) return;
+    _polling = true;
     try {
       const r = await fetch("/api/vfd/live", { cache: "no-store" });
       const j = await r.json();
@@ -488,6 +491,7 @@
       // While the admin is dragging cards, leave the DOM alone.
       if (!window._arranging) vfdRender();
     } catch (e) { /* keep last view on transient error */ }
+    finally { _polling = false; }
   }
 
   window.onSearch = function () {
@@ -540,6 +544,7 @@
     // Wait for the saved dial choice and colours, then start polling — this
     // stops the card briefly showing the default reading on load.
     Promise.resolve(window._stylePromise).then(() => {
+      if (timer) { clearInterval(timer); timer = null; }
       poll();
       timer = setInterval(poll, 1000);
     });

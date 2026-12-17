@@ -151,7 +151,11 @@ function onDeptChange(){ fillDrives(); loadAlarms(); }
 
 function onModeChange(){ loadAlarms(); }
 
+let _alarmPollBusy=false;
 async function loadAlarms(){
+  if(_alarmPollBusy) return;
+  _alarmPollBusy=true;
+  try{
   const mode=document.getElementById('aMode').value;
   const plant=document.getElementById('aPlant').value;
   const dept=document.getElementById('aDept').value;
@@ -176,6 +180,7 @@ async function loadAlarms(){
   // Plant filter is applied here (rows now carry their plant).
   if(plant) _rows=_rows.filter(r=>(r.plant||'')===plant);
   renderRows();
+  } finally { _alarmPollBusy=false; }
 }
 
 function renderRows(){

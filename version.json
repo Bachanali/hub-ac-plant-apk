@@ -1,6 +1,6 @@
 {
-  "versionCode": 25,
-  "versionName": "4.2",
-  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=4.2",
-  "notes": "Suppress 403 noise for viewers via proxy"
+  "versionCode": 26,
+  "versionName": "4.3",
+  "apkUrl": "https://raw.githubusercontent.com/Bachanali/hub-ac-plant-apk/main/HubACPlant.apk?v=4.3",
+  "notes": "Refresh web pages from latest repo (2026-12-17)"
 }
