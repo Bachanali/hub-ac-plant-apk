@@ -14,7 +14,7 @@
     </div>
     <div class="flex items-center gap-1" title="Card height">
       <span class="text-slate-400 text-xs">↕</span>
-      <input type="range" id="dcH" min="120" max="260" value="150" step="10"
+      <input type="range" id="dcH" min="100" max="260" value="120" step="10"
              oninput="setDeptCardSize()" class="accent-amber-500" style="width:80px">
     </div>
     <button onclick="toggleDeptArrange()" id="deptArrangeBtn" class="btn btn-secondary text-sm px-3 py-2">⇅ Arrange Cards</button>
@@ -31,7 +31,7 @@
 
 <script>
 function _applyDeptCardSize(w,h){
-  w=w||200; h=h||150;
+  w=w||200; h=h||120;
   const grid=document.getElementById('deptCards');
   if(grid) grid.style.gridTemplateColumns=`repeat(auto-fill,minmax(${w}px,1fr))`;
   document.documentElement.style.setProperty('--dept-card-minh', h+'px');
@@ -50,7 +50,7 @@ function setDeptCardSize(){
 (async function(){
   try{
     const r=await fetch('/api/dept_card_size').then(r=>r.json());
-    const w=r.w||200, h=r.h||150;
+    const w=r.w||200, h=r.h||120;
     if(document.getElementById('dcW'))document.getElementById('dcW').value=w;
     if(document.getElementById('dcH'))document.getElementById('dcH').value=h;
     _applyDeptCardSize(w,h);

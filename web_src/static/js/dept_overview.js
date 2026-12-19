@@ -295,8 +295,8 @@
       </div>`;
   }
 
-  // which card to build depends only on the plant filter
-  const cardBody = d => (!PLANT_SEL ? cardInnerCompact(d) : cardInner(d));
+  // Use the same compact/pro card style for all-plants and single-plant views.
+  const cardBody = d => cardInnerCompact(d);
 
   function cardClass(d) {
     const hasFault = d.faulted > 0;
@@ -343,9 +343,8 @@
     const rows = DEPTS.filter(d => !q || String(d.department).toLowerCase().includes(q));
     const grid = document.getElementById("deptGrid");
     const empty = document.getElementById("deptEmpty");
-    // All-plants view → many departments → compact cards (no scroll-fest).
-    // One selected plant → the full, detailed cards.
-    if (grid) grid.classList.toggle("compact", !PLANT_SEL);
+    // Same compact/pro cards in all views.
+    if (grid) grid.classList.add("compact");
     if (!DEPTS.length) {
       grid.dataset.sig = "";
       if (PLANT_SEL) {

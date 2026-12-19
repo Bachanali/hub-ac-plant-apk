@@ -106,7 +106,7 @@
     return [5, 10, 20, 25, 50, 100, 200, 500, 1000].find(x => x >= t) || Math.ceil(t / 500) * 500;
   }
 
-  // A miniature panel drive: scale ticks, coloured band and a red needle.
+  // A professional instrument gauge: clean face, ticks, arc and needle.
   const R = 30, ARC = 2 * Math.PI * R * 0.75;
   const GS = -225, GW = 270;
 
@@ -116,11 +116,14 @@
     let ticks = "";
     for (let i = 0; i <= 20; i++) {
       const a = rad(GS + (i / 20) * GW), major = (i % 5 === 0);
-      const r1 = major ? 22 : 25, r2 = 28;
+      const r1 = major ? 21.5 : 25.2, r2 = 28.2;
       ticks += `<line x1="${(38 + Math.cos(a) * r1).toFixed(1)}" y1="${(38 + Math.sin(a) * r1).toFixed(1)}"
         x2="${(38 + Math.cos(a) * r2).toFixed(1)}" y2="${(38 + Math.sin(a) * r2).toFixed(1)}"
-        stroke="${major ? "#8593a5" : "#c8d2df"}" stroke-width="${major ? 1.3 : .7}"/>`;
+        stroke="${major ? "#64748b" : "#cbd5e1"}" stroke-width="${major ? 1.4 : .7}" stroke-linecap="round"/>`;
     }
+    const dz0 = rad(GS + GW * 0.82), dz1 = rad(GS + GW);
+    const dangerArc = `M ${(38 + Math.cos(dz0) * R).toFixed(1)} ${(38 + Math.sin(dz0) * R).toFixed(1)}
+                 A ${R} ${R} 0 0 1 ${(38 + Math.cos(dz1) * R).toFixed(1)} ${(38 + Math.sin(dz1) * R).toFixed(1)}`;
     const a0 = rad(GS), a1 = rad(GS + GW);
     const arc = `M ${(38 + Math.cos(a0) * R).toFixed(1)} ${(38 + Math.sin(a0) * R).toFixed(1)}
                  A ${R} ${R} 0 1 1 ${(38 + Math.cos(a1) * R).toFixed(1)} ${(38 + Math.sin(a1) * R).toFixed(1)}`;
@@ -130,21 +133,34 @@
     const sa = sp == null ? 0 : rad(GS + sp * GW);
     const uid = "gg" + Math.random().toString(36).slice(2, 7);
     return `<svg class="vc-gauge" viewBox="0 0 76 76" aria-hidden="true">
-      <defs><radialGradient id="${uid}" cx="50%" cy="34%" r="72%">
-        <stop offset="0%" stop-color="#fff"/><stop offset="100%" stop-color="${accent}1c"/>
-      </radialGradient></defs>
-      <circle class="g-face" cx="38" cy="38" r="35" fill="url(#${uid})" stroke="${accent}3d"/>
-      <path class="g-track" d="${arc}" fill="none" stroke="${accent}22" stroke-width="4.5"/>
-      <path class="g-val" d="${arc}" fill="none" stroke="${accent}" stroke-width="4.5"
+      <defs>
+        <radialGradient id="${uid}" cx="38%" cy="30%" r="75%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="100%" stop-color="#eef2f7"/>
+        </radialGradient>
+        <filter id="${uid}sh" x="-10%" y="-10%" width="130%" height="140%">
+          <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#0f172a" flood-opacity=".18"/>
+        </filter>
+      </defs>
+      <circle cx="38" cy="38" r="35.5" fill="#f8fafc" stroke="#d7e1ec" stroke-width="1"/>
+      <circle cx="38" cy="38" r="33.5" fill="url(#${uid})" stroke="#e8eef5" stroke-width="1"/>
+      <path d="${arc}" fill="none" stroke="#dbe4ee" stroke-width="5" stroke-linecap="round"/>
+      <path d="${dangerArc}" fill="none" stroke="#fecaca" stroke-width="5" stroke-linecap="round"/>
+      <path class="g-val" d="${arc}" fill="none" stroke="${accent}" stroke-width="5"
             stroke-linecap="round" stroke-dasharray="${ARC}"
             stroke-dashoffset="${(ARC * (1 - pct)).toFixed(1)}"/>
       ${ticks}
-      ${sp != null ? `<line class="g-set" x1="${(38 + Math.cos(sa) * 21).toFixed(1)}" y1="${(38 + Math.sin(sa) * 21).toFixed(1)}"
-        x2="${(38 + Math.cos(sa) * 28).toFixed(1)}" y2="${(38 + Math.sin(sa) * 28).toFixed(1)}"/>` : ""}
-      <line class="g-needle" x1="${(38 + Math.cos(na) * 20).toFixed(1)}" y1="${(38 + Math.sin(na) * 20).toFixed(1)}"
-            x2="${(38 + Math.cos(na) * 27).toFixed(1)}" y2="${(38 + Math.sin(na) * 27).toFixed(1)}"/>
-      <circle class="g-plate" cx="38" cy="38" r="19.5" fill="var(--c-bg,#fff)"
-              stroke="${accent}1f" stroke-width=".8"/>
+      ${sp != null ? `<g>
+        <line class="g-set-line" x1="${(38 + Math.cos(sa) * 18).toFixed(1)}" y1="${(38 + Math.sin(sa) * 18).toFixed(1)}"
+          x2="${(38 + Math.cos(sa) * 28.5).toFixed(1)}" y2="${(38 + Math.sin(sa) * 28.5).toFixed(1)}"
+          stroke="#0f172a" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>
+        <circle class="g-set-dot" cx="${(38 + Math.cos(sa) * 28.8).toFixed(1)}" cy="${(38 + Math.sin(sa) * 28.8).toFixed(1)}" r="1.2" fill="#0f172a" opacity=".55"/>
+      </g>` : ""}
+      <line class="g-needle" x1="${(38 - Math.cos(na) * 5).toFixed(1)}" y1="${(38 - Math.sin(na) * 5).toFixed(1)}"
+            x2="${(38 + Math.cos(na) * 24).toFixed(1)}" y2="${(38 + Math.sin(na) * 24).toFixed(1)}"
+            stroke="#dc2626" stroke-width="2" stroke-linecap="round" filter="url(#${uid}sh)"/>
+      <circle cx="38" cy="38" r="5.2" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <circle cx="38" cy="38" r="2.8" fill="#ef4444" stroke="#b91c1c" stroke-width=".6"/>
     </svg>`;
   }
 
@@ -222,11 +238,12 @@
         </div>
         <div class="vc-tt">
           <div class="vc-name truncate" title="${esc(d.name)}">${esc(d.name)}</div>
-          <div class="vc-sub" title="${esc(d.plant ? d.plant + " › " : "")}${esc(d.department) || ""}">
-            ${d.plant ? esc(d.plant) + " › " : ""}${esc(d.department) || "\u2014"}<span class="vc-dotsep">·</span>${d.direction || "FWD"}${faultTxt}
+          <div class="vc-sub">
+            <span class="mc-st ${st === "run" ? "ok" : st === "fault" ? "bad" : "off"}"><i></i>${stLabel}</span>
+            <span class="vc-dotsep">·</span>
+            <span class="truncate" title="${esc(d.plant ? d.plant + " › " : "")}${esc(d.department) || ""}">${d.plant ? esc(d.plant) + " › " : ""}${esc(d.department) || "\u2014"}</span>
           </div>
         </div>
-        <span class="vc-chip"><span class="vfd-lamp lamp-${st}"></span>${stLabel}</span>
       </div>
 
       ${disNote}
@@ -330,19 +347,24 @@
     const na = (GS + pct * GW) * Math.PI / 180;
     const needle = el.querySelector(".g-needle");
     if (needle) {
-      needle.setAttribute("x1", (38 + Math.cos(na) * 20).toFixed(1));
-      needle.setAttribute("y1", (38 + Math.sin(na) * 20).toFixed(1));
-      needle.setAttribute("x2", (38 + Math.cos(na) * 27).toFixed(1));
-      needle.setAttribute("y2", (38 + Math.sin(na) * 27).toFixed(1));
+      needle.setAttribute("x1", (38 - Math.cos(na) * 5).toFixed(1));
+      needle.setAttribute("y1", (38 - Math.sin(na) * 5).toFixed(1));
+      needle.setAttribute("x2", (38 + Math.cos(na) * 24).toFixed(1));
+      needle.setAttribute("y2", (38 + Math.sin(na) * 24).toFixed(1));
     }
     const sp = Math.max(0, Math.min(1, (d.setfreq || 0) / (gmax || 1)));
     const sa = (GS + sp * GW) * Math.PI / 180;
-    const marker = el.querySelector(".g-set");
+    const marker = el.querySelector(".g-set-line");
     if (marker) {
-      marker.setAttribute("x1", (38 + Math.cos(sa) * 21).toFixed(1));
-      marker.setAttribute("y1", (38 + Math.sin(sa) * 21).toFixed(1));
-      marker.setAttribute("x2", (38 + Math.cos(sa) * 28).toFixed(1));
-      marker.setAttribute("y2", (38 + Math.sin(sa) * 28).toFixed(1));
+      marker.setAttribute("x1", (38 + Math.cos(sa) * 18).toFixed(1));
+      marker.setAttribute("y1", (38 + Math.sin(sa) * 18).toFixed(1));
+      marker.setAttribute("x2", (38 + Math.cos(sa) * 28.5).toFixed(1));
+      marker.setAttribute("y2", (38 + Math.sin(sa) * 28.5).toFixed(1));
+    }
+    const markerDot = el.querySelector(".g-set-dot");
+    if (markerDot) {
+      markerDot.setAttribute("cx", (38 + Math.cos(sa) * 28.8).toFixed(1));
+      markerDot.setAttribute("cy", (38 + Math.sin(sa) * 28.8).toFixed(1));
     }
     const hzTxt = num(gv, gkey === "rpm" ? 0 : 1);
     set(".vc-hz", hzTxt);
